@@ -251,8 +251,8 @@ export function stageShot(name, world) {
     let placed = false;
     for (let k = 0; k < 12 && !placed; k += 1) {
       const a = (k / 12) * Math.PI * 2;
-      const px = deer.x + Math.cos(a) * 150;
-      const py = deer.y + Math.sin(a) * 150;
+      const px = deer.x + Math.cos(a) * 140;
+      const py = deer.y + Math.sin(a) * 140;
       if (px < 60 || px > 2340 || py < 60 || py > 1380) continue;
       if (blocked(px, py, deer.x, deer.y)) continue;
       p.x = px;
@@ -260,7 +260,7 @@ export function stageShot(name, world) {
       placed = true;
     }
     if (!placed) {
-      p.x = deer.x - 150;
+      p.x = deer.x - 140;
       p.y = deer.y;
     }
     p.angle = Math.atan2(deer.y - p.y, deer.x - p.x);

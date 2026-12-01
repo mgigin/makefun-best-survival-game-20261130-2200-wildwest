@@ -106,7 +106,7 @@ export function createRenderer(canvas, hud) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xc9d4bd, 200, 1500);
+  scene.fog = new THREE.Fog(0xc9d4bd, 170, 1350);
   // materials captured here so the photographic maps can swap in later
   let groundMat = null; let mossMat = null; let bushMat = null;
   let logMat = null; let trunkMat = null; let canopyMat = null;
@@ -282,7 +282,7 @@ export function createRenderer(canvas, hud) {
   }
 
   // ---- lights ----
-  const sun = new THREE.DirectionalLight(0xffe6bf, 2.6);
+  const sun = new THREE.DirectionalLight(0xffdf9e, 2.75);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -260;
@@ -611,13 +611,13 @@ export function createRenderer(canvas, hud) {
     g.fillStyle = hz;
     g.fillRect(0, 0, w, h);
   });
-  const shaftGeo = new THREE.PlaneGeometry(64, 280);
+  const shaftGeo = new THREE.PlaneGeometry(72, 280);
   shaftGeo.rotateX(-0.42);
-  const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const shafts = [];
   {
     const rnd = mulberry(606);
-    for (let i = 0; i < 16; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       const m = new THREE.Mesh(shaftGeo, shaftMat);
       const a = rnd() * Math.PI * 2;
       const r = 70 + rnd() * 110;
@@ -744,9 +744,9 @@ export function createRenderer(canvas, hud) {
       g.restore();
     }
   });
-  const LEAF_CARDS_PER_BLOB = 4;
+  const LEAF_CARDS_PER_BLOB = 6;
   const leafCardMesh = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(24, 18),
+    new THREE.PlaneGeometry(28, 20),
     new THREE.MeshStandardMaterial({ map: leafCardTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }),
     FOREST_COUNT * 5 * LEAF_CARDS_PER_BLOB,
   );
@@ -779,7 +779,7 @@ export function createRenderer(canvas, hud) {
           ld.position.set(px, py, pz);
           ld.lookAt(px + ux, py + uy, pz + uz);
           ld.rotateZ(rnd() * Math.PI * 2);
-          const s = 1.0 + rnd() * 0.5;
+          const s = 0.9 + rnd() * 0.8;
           ld.scale.set(s, s, s);
           ld.updateMatrix();
           leafCardBase.push(ld.matrix.clone());
@@ -1005,20 +1005,28 @@ export function createRenderer(canvas, hud) {
     }
     const legL = buildLeg(-1);
     const legR = buildLeg(1);
-    // torso: tapered waist + rounded chest (no more box)
-    add(new THREE.Mesh(new THREE.CylinderGeometry(12.5, 10.5, 16, 12), M.shirt), 0, 37, 0);
-    const torso = add(new THREE.Mesh(new THREE.SphereGeometry(13.5, 16, 12), M.shirt), 0, 49, 0);
-    torso.scale.set(1, 0.95, 0.62);
+    // torso: ONE smooth lathe from hips to neck — hips, waist, chest and
+    // shoulders on a single continuous curve, so the rear view has no
+    // cylinder seam and no flat back: the back is round, like a real body.
+    const torsoProfile = [
+      [10.4, 29], [9.8, 33], [10.2, 38], [11.6, 44], [12.4, 49],
+      [12.0, 53], [11.0, 57], [8.8, 60], [7.4, 62],
+    ].map(([r, y]) => new THREE.Vector2(r, y));
+    const torso = add(new THREE.Mesh(new THREE.LatheGeometry(torsoProfile, 18), M.shirt), 0, 0, 0);
     // leather belt at the waist
     add(new THREE.Mesh(new THREE.BoxGeometry(24, 4, 14), M.leather), 0, 31, 0);
     // rounded shoulders
     add(new THREE.Mesh(new THREE.SphereGeometry(5.5, 10, 8), M.shirt), -13, 58, 0);
     add(new THREE.Mesh(new THREE.SphereGeometry(5.5, 10, 8), M.shirt), 13, 58, 0);
-    // collar + leather strap across the chest + bandana
-    add(new THREE.Mesh(new THREE.CylinderGeometry(7.5, 8.5, 4, 12), M.shirt), 0, 60, 0);
-    const strap = add(new THREE.Mesh(new THREE.BoxGeometry(4, 34, 18), M.leather), -4, 46, 0);
+    // neck + collar: the lathe ends at y62, so the neck rises out of it and
+    // the collar ring sits proud of the chest curve
+    add(new THREE.Mesh(new THREE.CylinderGeometry(4.5, 5, 6, 10), M.skin), 0, 63, 0);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.8, 3.5, 12), M.shirt), 0, 61.5, 0);
+    // leather strap across the chest + bandana — deep enough to sit proud of
+    // the now-round chest (half-depth 15 vs chest radius ~13)
+    const strap = add(new THREE.Mesh(new THREE.BoxGeometry(4, 34, 30), M.leather), -4, 46, 0);
     strap.rotation.z = 0.5;
-    add(new THREE.Mesh(new THREE.BoxGeometry(11, 4, 14.5), new THREE.MeshStandardMaterial({ color: 0x8a2f2a, roughness: 1, map: grainTex })), 0, 58.5, 0);
+    add(new THREE.Mesh(new THREE.BoxGeometry(11, 4, 24), new THREE.MeshStandardMaterial({ color: 0x8a2f2a, roughness: 1, map: grainTex })), 0, 58.5, 0);
     // arms pivot at the shoulder: upper arm + elbow + forearm
     function buildArm(side) {
       const arm = new THREE.Group();
@@ -1056,8 +1064,8 @@ export function createRenderer(canvas, hud) {
     const hatBrim = add(new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 2, 16), M.hat), 0, 72, 0);
     const hatTop = add(new THREE.Mesh(new THREE.SphereGeometry(7.5, 12, 10), M.hat), 0, 75.5, 0);
     hatTop.scale.set(1, 0.7, 1);
-    // beard
-    add(new THREE.Mesh(new THREE.BoxGeometry(10, 4, 5), new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 1, map: grainTex })), 0, 60.5, 6);
+    // beard — pushed forward so it clears the now-round chest
+    add(new THREE.Mesh(new THREE.BoxGeometry(10, 4, 5), new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 1, map: grainTex })), 0, 60.5, 8);
     // bow (held in the left hand): a gentle forward curve, limbs top/bottom
     const bow = new THREE.Group();
     const bowCurve = new THREE.CatmullRomCurve3([
@@ -1091,7 +1099,7 @@ export function createRenderer(canvas, hud) {
     // quiver on the back: one group, so the arrows ride the quiver's tilt and
     // sit INSIDE the tube — only the fletched tips peek out above the rim.
     const quiverGroup = new THREE.Group();
-    quiverGroup.position.set(11, 49, -10);
+    quiverGroup.position.set(11, 49, -15);
     quiverGroup.rotation.z = 0.5;
     g.add(quiverGroup);
     const quiverTube = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.9, 26, 10), M.leather);
@@ -1129,6 +1137,10 @@ export function createRenderer(canvas, hud) {
     rumpM.scale.set(0.95, 0.9, 0.9);
     const belly = add(new THREE.Mesh(new THREE.SphereGeometry(10, 12, 10), M.deerBelly), 0, 29, 2);
     belly.scale.set(0.85, 0.75, 1.5);
+    // withers: a soft hump bridging the neck base into the back, so the
+    // neck no longer meets the body at a sharp corner
+    const withers = add(new THREE.Mesh(new THREE.SphereGeometry(8, 12, 10), M.deerCoat), 0, 42, 18);
+    withers.scale.set(0.95, 0.9, 1);
     // neck: a group pivoting at its base, carrying a curved tube + the head,
     // so grazing lowers the whole neck and head together
     const neck = new THREE.Group();
@@ -1158,6 +1170,11 @@ export function createRenderer(canvas, hud) {
     const nose = new THREE.Mesh(new THREE.SphereGeometry(2.6, 8, 6), M.deerDark);
     nose.position.set(0, 0.5, 13.5);
     head.add(nose);
+    // throat: rounds the skull into the neck tube
+    const throat = new THREE.Mesh(new THREE.SphereGeometry(4.2, 10, 8), M.deerCoat);
+    throat.position.set(0, -3, 5);
+    throat.castShadow = true;
+    head.add(throat);
     const eyeGeo = new THREE.SphereGeometry(1.4, 6, 6);
     const eyeL = new THREE.Mesh(eyeGeo, M.deerDark);
     eyeL.position.set(-4.6, 3.5, 5.5);
@@ -1203,12 +1220,21 @@ export function createRenderer(canvas, hud) {
       tine2.rotation.z = side * -0.6;
       tine2.rotation.x = -0.5;
       head.add(tine2);
+      const tine3 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1, 7, 6), M.antler);
+      tine3.position.set(side * 9.5, 18, -4);
+      tine3.rotation.z = side * -0.9;
+      tine3.rotation.x = -0.8;
+      head.add(tine3);
     }
     // legs: thigh + knee + shin + hoof, pivoting at the hip
     const legs = [];
     for (const [x, z] of [[-8, 20], [8, 20], [-8, -20], [8, -20]]) {
       const leg = new THREE.Group();
       leg.position.set(x, 30, z);
+      // hip blend: a ball at the joint so the leg grows out of the body
+      const hip = new THREE.Mesh(new THREE.SphereGeometry(4.2, 10, 8), M.deerCoat);
+      hip.castShadow = true;
+      leg.add(hip);
       const upper = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.7, 15, 8), M.deerCoat);
       upper.position.y = -7.5;
       upper.castShadow = true;
@@ -1354,8 +1380,8 @@ export function createRenderer(canvas, hud) {
     }
     // glowing coal bed: dark lumps with hot emissive cores
     const coals = [];
-    for (let i = 0; i < 9; i += 1) {
-      const a = (i / 9) * Math.PI * 2 + 0.3;
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * Math.PI * 2 + 0.3;
       const coal = new THREE.Mesh(
         new THREE.IcosahedronGeometry(3 + (i % 3), 0),
         new THREE.MeshStandardMaterial({ color: 0x1a0f08, roughness: 1, emissive: 0xff4400, emissiveIntensity: 0.8 + (i % 3) * 0.4 }),
@@ -1382,15 +1408,19 @@ export function createRenderer(canvas, hud) {
     const flameMid = flameLayer(flameTexOuter, 20, 32, 0.9);
     flameMid.position.y = 16;
     g.add(flameMid);
+    // fourth layer: a narrow, fast inner tongue between mid and core
+    const flameMid2 = flameLayer(flameTexOuter, 15, 26, 0.85);
+    flameMid2.position.y = 19;
+    g.add(flameMid2);
     const flameCore = flameLayer(flameTexCore, 11, 20, 1);
     flameCore.position.y = 10;
     g.add(flameCore);
     // warm ember glow pooling on the ground under the fire
-    const ember = new THREE.Mesh(new THREE.CircleGeometry(90, 24), new THREE.MeshBasicMaterial({ map: emberTex, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const ember = new THREE.Mesh(new THREE.CircleGeometry(100, 24), new THREE.MeshBasicMaterial({ map: emberTex, transparent: true, opacity: 0.62, depthWrite: false, blending: THREE.AdditiveBlending }));
     ember.rotation.x = -Math.PI / 2;
     ember.position.y = 1.5;
     g.add(ember);
-    const light = new THREE.PointLight(0xff8c2e, 2400, 700, 1.6);
+    const light = new THREE.PointLight(0xff8c2e, 2600, 700, 1.6);
     light.position.y = 26;
     g.add(light);
     const puffs = [];
@@ -1403,14 +1433,14 @@ export function createRenderer(canvas, hud) {
     }
     // rising embers: tiny hot sparks that climb and fade
     const sparks = [];
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emberTex, color: 0xffb050, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
       sp.scale.set(4, 4, 1);
-      sp.userData.t = i / 3;
+      sp.userData.t = i / 6;
       g.add(sp);
       sparks.push(sp);
     }
-    g.userData = { flameOuter, flameMid, flameCore, ember, light, puffs, sparks, coals, seed: Math.random() * 10 };
+    g.userData = { flameOuter, flameMid, flameMid2, flameCore, ember, light, puffs, sparks, coals, seed: Math.random() * 10 };
     return g;
   }
   const firePool = [];
@@ -1562,12 +1592,14 @@ export function createRenderer(canvas, hud) {
       lookGoal.set(pp.x, pp.y + 30, pp.z);
       camera.fov = 55;
     } else if (aiming) {
-      // over the right shoulder, close in, narrowed field of view
+      // over the right shoulder, close in, narrowed field of view — the
+      // cover frame: hunter's shoulder fills the left third, the buck
+      // fills the middle, like the reference clip
       const rx = -dirZ;
       const rz = dirX;
-      camGoal.set(pp.x - dirX * 130 + rx * 70, pp.y + 58, pp.z - dirZ * 130 + rz * 70);
-      lookGoal.set(pp.x + dirX * 300, pp.y + 30, pp.z + dirZ * 300);
-      camera.fov = 45;
+      camGoal.set(pp.x - dirX * 118 + rx * 64, pp.y + 60, pp.z - dirZ * 118 + rz * 64);
+      lookGoal.set(pp.x + dirX * 320, pp.y + 30, pp.z + dirZ * 320);
+      camera.fov = 43;
     } else {
       camGoal.set(pp.x - dirX * 150, pp.y + 70, pp.z - dirZ * 150);
       lookGoal.set(pp.x + dirX * 70, pp.y + 30, pp.z + dirZ * 70);
@@ -1594,7 +1626,7 @@ export function createRenderer(canvas, hud) {
   const cDay = new THREE.Color(0xc4d2bc);
   const cDusk = new THREE.Color(0xe8b48a);
   const cNight = new THREE.Color(0x0e1626);
-  const skyDay = { top: new THREE.Color(0x4a86c8), hor: new THREE.Color(0xd0e4e8), bot: new THREE.Color(0x6b7a4a) };
+  const skyDay = { top: new THREE.Color(0x4a86c8), hor: new THREE.Color(0xd6e2cc), bot: new THREE.Color(0x6b7a4a) };
   const skyDusk = { top: new THREE.Color(0x4a5a8a), hor: new THREE.Color(0xf2a05e), bot: new THREE.Color(0x7a5a44) };
   const skyNight = { top: new THREE.Color(0x0a1226), hor: new THREE.Color(0x1c2a44), bot: new THREE.Color(0x0a0e18) };
   function updateLight(state) {
@@ -1608,8 +1640,8 @@ export function createRenderer(canvas, hud) {
     const pp = toThree(p.x, p.y);
     sun.position.set(pp.x + sunDir.x * 500, pp.y + sunDir.y * 500, pp.z + sunDir.z * 500);
     sun.target.position.set(pp.x, pp.y, pp.z);
-    sun.intensity = phase.name === 'night' ? 0 : 2.6 - dark * 1.4;
-    sun.color.setHex(phase.name === 'dusk' ? 0xffb36a : 0xffe6bf);
+    sun.intensity = phase.name === 'night' ? 0 : 2.75 - dark * 1.4;
+    sun.color.setHex(phase.name === 'dusk' ? 0xffb36a : 0xffdf9e);
     hemi.intensity = 0.85 - dark * 0.30;
     moon.intensity = phase.name === 'night' ? 1.0 : 0;
     moon.position.set(pp.x - 200, pp.y + 400, pp.z - 150);
@@ -1812,11 +1844,13 @@ export function createRenderer(canvas, hud) {
       u.flameOuter.rotation.z = sway * 0.5;
       u.flameMid.scale.set(flick, flick * (1 + Math.sin(e * 9 + fl * 1.3) * 0.12), flick);
       u.flameMid.rotation.z = -sway * 0.7;
+      u.flameMid2.scale.set(flick * (1 + Math.sin(e * 17 + fl * 2.1) * 0.1), flick * (1 + Math.sin(e * 11 + fl * 0.7) * 0.12), flick);
+      u.flameMid2.rotation.z = sway * 0.9;
       u.flameCore.scale.set(0.9 + 0.2 * flick, 0.9 + 0.25 * flick, 1);
       u.flameCore.rotation.z = sway;
-      u.light.intensity = 2400 * flick;
+      u.light.intensity = 2600 * flick;
       u.light.color.setHex(flick > 0.9 ? 0xffa050 : 0xff8c2e);
-      u.ember.material.opacity = 0.45 + 0.2 * flick;
+      u.ember.material.opacity = 0.5 + 0.22 * flick;
       for (const c of u.coals) c.material.emissiveIntensity = 0.7 + 0.35 * flick + 0.15 * Math.sin(e * 13 + c.position.x);
       for (const sm of u.puffs) {
         sm.userData.t += 0.002;
