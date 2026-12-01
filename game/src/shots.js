@@ -381,6 +381,12 @@ export function stageShot(name, world) {
         }
       }
     }
+    // Sit by the fire for the frame: knees up, bow resting across the lap,
+    // facing the fire — not standing with his back to the camera.
+    p.sitting = true;
+    p.drawing = false;
+    p.sneak = false;
+    p.moving = false;
     const over = world.state.over;
     return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: { nights: 3, score: 1240 } };
   }

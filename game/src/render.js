@@ -825,20 +825,25 @@ export function createRenderer(canvas, hud) {
       knee.position.y = -15;
       knee.castShadow = true;
       leg.add(knee);
-      const shin = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3, 14, 10), M.pants);
-      shin.position.y = -22;
-      shin.castShadow = true;
-      leg.add(shin);
+      // shin pivots at the knee, so the leg can fold (sitting by the fire)
+      const shin = new THREE.Group();
+      shin.position.y = -15;
+      const shinMesh = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3, 14, 10), M.pants);
+      shinMesh.position.y = -7;
+      shinMesh.castShadow = true;
+      shin.add(shinMesh);
       const boot = new THREE.Mesh(new THREE.BoxGeometry(9, 6, 15), M.boot);
-      boot.position.set(0, -29, 2);
+      boot.position.set(0, -14, 2);
       boot.castShadow = true;
-      leg.add(boot);
+      shin.add(boot);
       const toe = new THREE.Mesh(new THREE.SphereGeometry(4, 8, 6), M.boot);
       toe.scale.set(1.1, 0.55, 1.1);
-      toe.position.set(0, -29.5, 8.5);
+      toe.position.set(0, -14.5, 8.5);
       toe.castShadow = true;
-      leg.add(toe);
+      shin.add(toe);
+      leg.add(shin);
       leg.userData.boot = boot;
+      leg.userData.shin = shin;
       g.add(leg);
       return leg;
     }
@@ -927,17 +932,27 @@ export function createRenderer(canvas, hud) {
     bow.add(arrow);
     bow.position.set(-17, 46, 12);
     g.add(bow);
-    // quiver on the back: a slim tapered tube with fletched arrows
-    const quiver = add(new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.9, 26, 10), M.leather), 11, 49, -10);
-    quiver.rotation.z = 0.5;
+    // quiver on the back: one group, so the arrows ride the quiver's tilt and
+    // sit INSIDE the tube — only the fletched tips peek out above the rim.
+    const quiverGroup = new THREE.Group();
+    quiverGroup.position.set(11, 49, -10);
+    quiverGroup.rotation.z = 0.5;
+    g.add(quiverGroup);
+    const quiverTube = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.9, 26, 10), M.leather);
+    quiverTube.castShadow = true;
+    quiverGroup.add(quiverTube);
     for (let i = 0; i < 3; i += 1) {
-      const shaft = add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 20, 6), M.bowWood), 9 + i * 3, 63, -12);
-      shaft.rotation.z = 0.5;
-      const fletch = add(new THREE.Mesh(new THREE.ConeGeometry(1.8, 5, 4), new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.9 })), 7.5 + i * 3, 72, -13);
-      fletch.rotation.z = 0.5;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 22, 6), M.bowWood);
+      shaft.position.set(-1.8 + i * 1.8, 3, 0);
+      shaft.castShadow = true;
+      quiverGroup.add(shaft);
+      const fletch = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5, 4), new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.9 }));
+      fletch.position.set(-1.8 + i * 1.8, 16, 0);
       fletch.rotation.x = Math.PI;
+      fletch.castShadow = true;
+      quiverGroup.add(fletch);
     }
-    g.userData = { bootL: legL.userData.boot, bootR: legR.userData.boot, legL, legR, armL, armR, handL, handR, head, torso, bow, string, arrow, walkPhase: 0 };
+    g.userData = { bootL: legL.userData.boot, bootR: legR.userData.boot, legL, legR, shinL: legL.userData.shin, shinR: legR.userData.shin, armL, armR, handL, handR, head, torso, bow, string, arrow, walkPhase: 0 };
     return g;
   }
   const hunter = buildHunter();
@@ -1469,6 +1484,32 @@ export function createRenderer(canvas, hud) {
     hunter.position.set(pp.x, pp.y, pp.z);
     hunter.rotation.y = Math.atan2(Math.cos(p.angle), Math.sin(p.angle));
     const u = hunter.userData;
+    if (p.sitting) {
+      // Campfire seat: hips on the ground, knees up, shins down to the
+      // ground, bow resting across the lap, arms relaxed at the sides.
+      // (Staged camp shot only — the live game never sets p.sitting.)
+      hunter.position.y = pp.y - 16;
+      hunter.scale.y = 1;
+      u.legL.rotation.set(-1.5, 0, -0.18);
+      u.legR.rotation.set(-1.5, 0, 0.18);
+      u.shinL.rotation.x = 1.5;
+      u.shinR.rotation.x = 1.5;
+      u.armL.rotation.set(-0.1, 0, -0.15);
+      u.armR.rotation.set(-0.1, 0, 0.15);
+      u.handL.position.set(-18, 34, 6);
+      u.handR.position.set(18, 34, 6);
+      u.bow.position.set(0, 18, 15);
+      u.bow.rotation.set(0, 0, 1.45);
+      u.arrow.visible = false;
+      hunter.visible = !(p.invulnerable > 0 && Math.floor(p.invulnerable * 10) % 2 === 0);
+      return;
+    }
+    // standing poses never fold the shins or tilt the bow sideways
+    u.shinL.rotation.x = 0;
+    u.shinR.rotation.x = 0;
+    u.legL.rotation.z = 0;
+    u.legR.rotation.z = 0;
+    u.bow.rotation.z = 0;
     // walk cycle: legs and arms swing with speed, body bobs
     const speed = p.moving ? (p.sneak ? 0.45 : 1) : 0;
     u.walkPhase += dt * (p.sneak ? 5 : 11) * speed;
