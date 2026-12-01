@@ -113,6 +113,24 @@ export function createRenderer(canvas, hud) {
       g.fill();
     }
   });
+  // fine grain: a near-white noise map that breaks up flat plastic colours
+  const grainTex = canvasTexture(128, 128, (g, w, h) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, w, h);
+    const rnd = mulberry(31337);
+    for (let i = 0; i < 500; i += 1) {
+      const x = rnd() * w;
+      const y = rnd() * h;
+      const r = 2 + rnd() * 9;
+      g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.08)';
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+  grainTex.wrapS = THREE.RepeatWrapping;
+  grainTex.wrapT = THREE.RepeatWrapping;
+
   const clouds = [];
   {
     const rnd = mulberry(1234);
@@ -192,8 +210,8 @@ export function createRenderer(canvas, hud) {
     g.clearRect(0, 0, w, h);
     for (let i = 0; i < 9; i += 1) {
       const x = 8 + i * 6 + (Math.random() - 0.5) * 4;
-      g.strokeStyle = i % 2 === 0 ? '#c9b458' : '#a8a05a';
-      g.lineWidth = 3;
+      g.strokeStyle = i % 2 === 0 ? '#d8c46e' : '#b8b068';
+      g.lineWidth = 2.2;
       g.beginPath();
       g.moveTo(x, h);
       g.quadraticCurveTo(x + (Math.random() - 0.5) * 10, h * 0.5, x + (Math.random() - 0.5) * 16, 4 + Math.random() * 10);
@@ -214,8 +232,8 @@ export function createRenderer(canvas, hud) {
        #endif`,
     );
   };
-  const GRASS_COUNT = 2400;
-  const grass = new THREE.InstancedMesh(new THREE.PlaneGeometry(20, 20), grassMat, GRASS_COUNT * 3);
+  const GRASS_COUNT = 1600;
+  const grass = new THREE.InstancedMesh(new THREE.PlaneGeometry(14, 12), grassMat, GRASS_COUNT * 3);
   grass.instanceMatrix.setUsage(THREE.StaticDrawUsage);
   {
     const rnd = mulberry(4242);
@@ -226,9 +244,9 @@ export function createRenderer(canvas, hud) {
       const wx = 40 + rnd() * (WORLD.width - 80);
       const wy = 40 + rnd() * (WORLD.height - 80);
       const p = toThree(wx, wy);
-      const s = 0.7 + rnd() * 0.7;
+      const s = 0.7 + rnd() * 0.5;
       for (let k = 0; k < 3; k += 1) {
-        dummy.position.set(p.x + (rnd() - 0.5) * 8, p.y + 10 * s, p.z + (rnd() - 0.5) * 8);
+        dummy.position.set(p.x + (rnd() - 0.5) * 8, p.y + 6 * s, p.z + (rnd() - 0.5) * 8);
         dummy.rotation.set(0, (k * Math.PI) / 3 + rnd() * 0.5, 0);
         dummy.scale.set(s, s, s);
         dummy.updateMatrix();
@@ -246,19 +264,19 @@ export function createRenderer(canvas, hud) {
   // ---- sagebrush + rocks: instanced ----
   const sage = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(16, 0),
-    new THREE.MeshStandardMaterial({ color: 0x6f7d5e, roughness: 1, flatShading: true }),
-    340,
+    new THREE.MeshStandardMaterial({ color: 0x6f7d5e, roughness: 1, flatShading: true, map: grainTex }),
+    260,
   );
   {
     const rnd = mulberry(99);
     const dummy = new THREE.Object3D();
-    for (let i = 0; i < 340; i += 1) {
+    for (let i = 0; i < 260; i += 1) {
       const wx = 40 + rnd() * (WORLD.width - 80);
       const wy = 40 + rnd() * (WORLD.height - 80);
       const p = toThree(wx, wy);
       dummy.position.set(p.x, p.y + 6, p.z);
       dummy.rotation.set(0, rnd() * Math.PI, 0);
-      dummy.scale.set(0.7 + rnd() * 0.9, 0.45 + rnd() * 0.35, 0.7 + rnd() * 0.9);
+      dummy.scale.set(0.5 + rnd() * 0.5, 0.4 + rnd() * 0.3, 0.5 + rnd() * 0.5);
       dummy.updateMatrix();
       sage.setMatrixAt(i, dummy.matrix);
     }
@@ -269,19 +287,19 @@ export function createRenderer(canvas, hud) {
 
   const rockMesh = new THREE.InstancedMesh(
     new THREE.DodecahedronGeometry(14, 0),
-    new THREE.MeshStandardMaterial({ color: 0x8d8578, roughness: 1, flatShading: true }),
-    80,
+    new THREE.MeshStandardMaterial({ color: 0xa89a86, roughness: 1, flatShading: true, map: grainTex }),
+    55,
   );
   {
     const rnd = mulberry(55);
     const dummy = new THREE.Object3D();
-    for (let i = 0; i < 80; i += 1) {
+    for (let i = 0; i < 55; i += 1) {
       const wx = 40 + rnd() * (WORLD.width - 80);
       const wy = 40 + rnd() * (WORLD.height - 80);
       const p = toThree(wx, wy);
       dummy.position.set(p.x, p.y + 3, p.z);
       dummy.rotation.set(rnd() * 0.6, rnd() * Math.PI, rnd() * 0.6);
-      dummy.scale.set(0.5 + rnd() * 1.3, 0.4 + rnd() * 0.8, 0.5 + rnd() * 1.3);
+      dummy.scale.set(0.4 + rnd() * 0.6, 0.35 + rnd() * 0.5, 0.4 + rnd() * 0.6);
       dummy.updateMatrix();
       rockMesh.setMatrixAt(i, dummy.matrix);
     }
@@ -305,25 +323,26 @@ export function createRenderer(canvas, hud) {
 
   // ---- materials shared by creatures ----
   const M = {
-    skin: new THREE.MeshStandardMaterial({ color: 0xd9a986, roughness: 0.85 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0xd9a986, roughness: 0.85, map: grainTex }),
     shirt: null, // plaid canvas texture below
-    pants: new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 1 }),
-    boot: new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.9 }),
-    hat: new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.95 }),
-    leather: new THREE.MeshStandardMaterial({ color: 0x7d5c36, roughness: 0.9 }),
-    bowWood: new THREE.MeshStandardMaterial({ color: 0x5d4126, roughness: 0.85 }),
-    deerCoat: new THREE.MeshStandardMaterial({ color: 0xa97e4e, roughness: 1 }),
-    deerBelly: new THREE.MeshStandardMaterial({ color: 0xd9c39a, roughness: 1 }),
-    deerDark: new THREE.MeshStandardMaterial({ color: 0x7d6242, roughness: 1 }),
-    antler: new THREE.MeshStandardMaterial({ color: 0x8a6f4d, roughness: 1 }),
-    coyote: new THREE.MeshStandardMaterial({ color: 0x8a7a63, roughness: 1 }),
-    coyoteDark: new THREE.MeshStandardMaterial({ color: 0x5e5346, roughness: 1 }),
+    pants: new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 1, map: grainTex }),
+    boot: new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.9, map: grainTex }),
+    hat: new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.95, map: grainTex }),
+    leather: new THREE.MeshStandardMaterial({ color: 0x7d5c36, roughness: 0.9, map: grainTex }),
+    bowWood: new THREE.MeshStandardMaterial({ color: 0x5d4126, roughness: 0.85, map: grainTex }),
+    deerCoat: new THREE.MeshStandardMaterial({ color: 0xa97e4e, roughness: 1, map: grainTex }),
+    deerBelly: new THREE.MeshStandardMaterial({ color: 0xd9c39a, roughness: 1, map: grainTex }),
+    deerDark: new THREE.MeshStandardMaterial({ color: 0x7d6242, roughness: 1, map: grainTex }),
+    antler: new THREE.MeshStandardMaterial({ color: 0x8a6f4d, roughness: 1, map: grainTex }),
+    coyote: new THREE.MeshStandardMaterial({ color: 0x8a7a63, roughness: 1, map: grainTex }),
+    coyoteDark: new THREE.MeshStandardMaterial({ color: 0x5e5346, roughness: 1, map: grainTex }),
     eyeRed: new THREE.MeshStandardMaterial({ color: 0xff5a4e, emissive: 0xcc2211, emissiveIntensity: 1.4 }),
-    bark: new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }),
-    leaf: new THREE.MeshStandardMaterial({ color: 0x66703f, roughness: 1, flatShading: true }),
+    bark: new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1, map: grainTex }),
+    leaf: new THREE.MeshStandardMaterial({ color: 0x66703f, roughness: 1, flatShading: true, map: grainTex }),
+    leaf2: new THREE.MeshStandardMaterial({ color: 0x7d8148, roughness: 1, flatShading: true, map: grainTex }),
     fruit: new THREE.MeshStandardMaterial({ color: 0xc94f6d, roughness: 0.7 }),
     yucca: new THREE.MeshStandardMaterial({ color: 0x9aa860, roughness: 1 }),
-    stone: new THREE.MeshStandardMaterial({ color: 0x8d8578, roughness: 1, flatShading: true }),
+    stone: new THREE.MeshStandardMaterial({ color: 0x998f7e, roughness: 1, flatShading: true, map: grainTex }),
   };
   M.shirt = new THREE.MeshStandardMaterial({
     map: canvasTexture(128, 128, (g, w, h) => {
@@ -357,11 +376,14 @@ export function createRenderer(canvas, hud) {
     bootR.castShadow = true;
     legR.add(bootR);
     // torso: plaid shirt
-    const torso = add(new THREE.Mesh(new THREE.BoxGeometry(27, 30, 15), M.shirt), 0, 46, 0);
+    const torso = add(new THREE.Mesh(new THREE.BoxGeometry(25, 30, 14), M.shirt), 0, 46, 0);
+    // rounded shoulders so the torso is not a bare box
+    add(new THREE.Mesh(new THREE.SphereGeometry(5.5, 10, 8), M.shirt), -13, 58, 0);
+    add(new THREE.Mesh(new THREE.SphereGeometry(5.5, 10, 8), M.shirt), 13, 58, 0);
     // leather strap across the chest + bandana
-    const strap = add(new THREE.Mesh(new THREE.BoxGeometry(4, 34, 16.5), M.leather), -4, 46, 0);
+    const strap = add(new THREE.Mesh(new THREE.BoxGeometry(4, 34, 15.5), M.leather), -4, 46, 0);
     strap.rotation.z = 0.5;
-    add(new THREE.Mesh(new THREE.BoxGeometry(12, 4, 15.5), new THREE.MeshStandardMaterial({ color: 0x8a2f2a, roughness: 1 })), 0, 59, 0);
+    add(new THREE.Mesh(new THREE.BoxGeometry(11, 4, 14.5), new THREE.MeshStandardMaterial({ color: 0x8a2f2a, roughness: 1, map: grainTex })), 0, 58.5, 0);
     // arms pivot at the shoulder
     const armL = add(new THREE.Mesh(new THREE.CylinderGeometry(4, 3.6, 27, 8), M.shirt), -17, 61, 0);
     const armR = add(new THREE.Mesh(new THREE.CylinderGeometry(4, 3.6, 27, 8), M.shirt), 17, 61, 0);
@@ -369,13 +391,16 @@ export function createRenderer(canvas, hud) {
     armR.geometry.translate(0, -13.5, 0);
     const handL = add(new THREE.Mesh(new THREE.SphereGeometry(4.2, 8, 8), M.skin), -17, 34, 0);
     const handR = add(new THREE.Mesh(new THREE.SphereGeometry(4.2, 8, 8), M.skin), 17, 34, 0);
-    // head + hat
-    const head = add(new THREE.Mesh(new THREE.SphereGeometry(9.5, 12, 10), M.skin), 0, 68, 0);
-    const hatBrim = add(new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 2, 16), M.hat), 0, 74, 0);
-    const hatTop = add(new THREE.Mesh(new THREE.SphereGeometry(8.5, 12, 10), M.hat), 0, 78, 0);
-    hatTop.scale.set(1, 0.75, 1);
+    // head + hat: adult proportions (head ~1/7 of body height, not a big ball)
+    const head = add(new THREE.Mesh(new THREE.SphereGeometry(7.2, 14, 12), M.skin), 0, 66.5, 0);
+    // hair cap over the back of the head — the camera sees him from behind
+    const hair = add(new THREE.Mesh(new THREE.SphereGeometry(7.5, 12, 10), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 1, map: grainTex })), 0, 67, -1.5);
+    hair.scale.set(1, 0.92, 1);
+    const hatBrim = add(new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 2, 16), M.hat), 0, 72, 0);
+    const hatTop = add(new THREE.Mesh(new THREE.SphereGeometry(7.5, 12, 10), M.hat), 0, 75.5, 0);
+    hatTop.scale.set(1, 0.7, 1);
     // beard
-    add(new THREE.Mesh(new THREE.BoxGeometry(11, 5, 6), new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 1 })), 0, 62, 7);
+    add(new THREE.Mesh(new THREE.BoxGeometry(10, 4, 5), new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 1, map: grainTex })), 0, 60.5, 6);
     // bow (held in the left hand): a gentle forward curve, limbs top/bottom
     const bow = new THREE.Group();
     const bowCurve = new THREE.CatmullRomCurve3([
@@ -424,27 +449,35 @@ export function createRenderer(canvas, hud) {
     const g = new THREE.Group();
     const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); mesh.castShadow = true; g.add(mesh); return mesh; };
     const body = add(new THREE.Mesh(new THREE.SphereGeometry(16, 14, 12), M.deerCoat), 0, 36, 0);
-    body.scale.set(1, 0.92, 1.9);
+    body.scale.set(0.95, 0.88, 2.0);
     const belly = add(new THREE.Mesh(new THREE.SphereGeometry(13, 12, 10), M.deerBelly), 0, 30, 0);
     belly.scale.set(0.9, 0.8, 1.7);
     const neck = add(new THREE.Mesh(new THREE.CylinderGeometry(6.5, 8, 24, 8), M.deerCoat), 0, 52, 24);
     neck.rotation.x = 0.7;
     const head = add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 17), M.deerCoat), 0, 62, 34);
     const snout = add(new THREE.Mesh(new THREE.BoxGeometry(7, 6, 9), M.deerDark), 0, 59, 44);
+    add(new THREE.Mesh(new THREE.SphereGeometry(1.4, 6, 6), M.deerDark), -5.2, 64, 37);
+    add(new THREE.Mesh(new THREE.SphereGeometry(1.4, 6, 6), M.deerDark), 5.2, 64, 37);
     const earL = add(new THREE.Mesh(new THREE.ConeGeometry(3.5, 9, 6), M.deerCoat), -7, 68, 30);
     const earR = add(new THREE.Mesh(new THREE.ConeGeometry(3.5, 9, 6), M.deerCoat), 7, 68, 30);
     earL.rotation.z = 0.5;
     earR.rotation.z = -0.5;
-    // antlers: main beam + two tines per side
+    // antlers: main beam + brow tine + three tines per side, thicker at the base
     for (const side of [-1, 1]) {
-      const beam = add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 18, 6), M.antler), side * 5, 74, 30);
+      const beam = add(new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.2, 18, 6), M.antler), side * 5, 74, 30);
       beam.rotation.z = side * -0.45;
       beam.rotation.x = -0.35;
+      const brow = add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 8, 6), M.antler), side * 6, 70, 34);
+      brow.rotation.z = side * -0.4;
+      brow.rotation.x = 0.9;
       const tine1 = add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1.3, 10, 6), M.antler), side * 8, 78, 28);
       tine1.rotation.z = side * -0.9;
       const tine2 = add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 9, 6), M.antler), side * 7, 82, 26);
       tine2.rotation.z = side * -0.5;
       tine2.rotation.x = -0.5;
+      const tine3 = add(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.1, 8, 6), M.antler), side * 9, 84, 27);
+      tine3.rotation.z = side * -1.1;
+      tine3.rotation.x = -0.7;
     }
     const legs = [];
     for (const [x, z] of [[-8, 20], [8, 20], [-8, -20], [8, -20]]) {
@@ -528,13 +561,13 @@ export function createRenderer(canvas, hud) {
       log.position.y = 4;
       g.add(log);
     }
-    const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(10, 30, 8), new THREE.MeshStandardMaterial({ color: 0xff7a1e, emissive: 0xff6a10, emissiveIntensity: 2.2, transparent: true, opacity: 0.92 }));
+    const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(10, 30, 8), new THREE.MeshStandardMaterial({ color: 0xff7a1e, emissive: 0xff6a10, emissiveIntensity: 2.8, transparent: true, opacity: 0.92 }));
     flameOuter.position.y = 16;
     g.add(flameOuter);
-    const flameInner = new THREE.Mesh(new THREE.ConeGeometry(6, 20, 8), new THREE.MeshStandardMaterial({ color: 0xffd76a, emissive: 0xffc83c, emissiveIntensity: 2.6, transparent: true, opacity: 0.95 }));
+    const flameInner = new THREE.Mesh(new THREE.ConeGeometry(6, 20, 8), new THREE.MeshStandardMaterial({ color: 0xffd76a, emissive: 0xffc83c, emissiveIntensity: 3.2, transparent: true, opacity: 0.95 }));
     flameInner.position.y = 13;
     g.add(flameInner);
-    const light = new THREE.PointLight(0xff8c2e, 900, 340, 1.8);
+    const light = new THREE.PointLight(0xff8c2e, 1500, 480, 1.8);
     light.position.y = 26;
     g.add(light);
     const puffs = [];
@@ -596,13 +629,25 @@ export function createRenderer(canvas, hud) {
       trunk.rotation.z = 0.08;
       trunk.castShadow = true;
       g.add(trunk);
-      for (let i = 0; i < 3; i += 1) {
-        const c = new THREE.Mesh(new THREE.SphereGeometry(15 + i * 3, 8, 6), M.leaf);
-        c.position.set((i - 1) * 14, 64 + i * 5, (i % 2 === 0 ? 5 : -5));
-        c.scale.set(1.4, 0.42, 1.1);
+      // layered canopy: overlapping blobs at different heights, not one flat disc
+      const canopySpots = [
+        [-15, 62, 4, 14], [0, 70, -2, 17], [15, 64, 3, 14],
+        [-7, 76, 6, 12], [8, 73, -6, 12],
+      ];
+      for (let i = 0; i < canopySpots.length; i += 1) {
+        const [cx, cy, cz, cr] = canopySpots[i];
+        const c = new THREE.Mesh(new THREE.SphereGeometry(cr, 8, 6), i % 2 === 0 ? M.leaf : M.leaf2);
+        c.position.set(cx, cy, cz);
+        c.scale.set(1.35, 0.6, 1.15);
         c.castShadow = true;
         g.add(c);
       }
+      // a second leaning branch so the trunk is not a bare pole
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(3, 4.5, 34, 6), M.bark);
+      branch.position.set(10, 44, 4);
+      branch.rotation.z = -0.5;
+      branch.castShadow = true;
+      g.add(branch);
     } else if (kind === KIND_ROCK) {
       const r = new THREE.Mesh(new THREE.DodecahedronGeometry(12, 0), M.stone);
       r.position.y = 6;
@@ -729,8 +774,8 @@ export function createRenderer(canvas, hud) {
     sun.target.position.set(pp.x, pp.y, pp.z);
     sun.intensity = phase.name === 'night' ? 0 : 2.6 - dark * 1.4;
     sun.color.setHex(phase.name === 'dusk' ? 0xffb36a : 0xffe6bf);
-    hemi.intensity = 0.85 - dark * 0.55;
-    moon.intensity = phase.name === 'night' ? 0.55 : 0;
+    hemi.intensity = 0.85 - dark * 0.42;
+    moon.intensity = phase.name === 'night' ? 0.75 : 0;
     moon.position.set(pp.x - 200, pp.y + 400, pp.z - 150);
     moon.target.position.set(pp.x, pp.y, pp.z);
     // fog + sky blend
@@ -778,7 +823,7 @@ export function createRenderer(canvas, hud) {
       u.armR.rotation.x = -1.1;
       u.armR.rotation.z = -0.5 - power * 0.35;
       u.handL.position.set(-17, 55, 24); // bow grip
-      u.handR.position.set(2, 62, 6); // string hand at the cheek
+      u.handR.position.set(2, 64, 6); // string hand at the cheek
       u.bow.position.set(-17, 52, 18);
       u.bow.rotation.x = -0.12;
       const pos = u.string.geometry.attributes.position;
@@ -895,7 +940,7 @@ export function createRenderer(canvas, hud) {
       const flick = 1 + Math.sin(elapsed * 9 + f.flicker) * 0.14 + Math.sin(elapsed * 23 + f.flicker * 2) * 0.07;
       u.flameOuter.scale.set(flick, flick * (1 + Math.sin(elapsed * 13 + f.flicker) * 0.12), flick);
       u.flameInner.scale.set(flick, flick, flick);
-      u.light.intensity = 900 * flick;
+      u.light.intensity = 1500 * flick;
       for (const sm of u.puffs) {
         sm.userData.t += 0.0035;
         if (sm.userData.t > 1) sm.userData.t = 0;

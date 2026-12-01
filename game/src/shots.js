@@ -251,8 +251,8 @@ export function stageShot(name, world) {
     let placed = false;
     for (let k = 0; k < 12 && !placed; k += 1) {
       const a = (k / 12) * Math.PI * 2;
-      const px = deer.x + Math.cos(a) * 190;
-      const py = deer.y + Math.sin(a) * 190;
+      const px = deer.x + Math.cos(a) * 150;
+      const py = deer.y + Math.sin(a) * 150;
       if (px < 60 || px > 2340 || py < 60 || py > 1380) continue;
       if (blocked(px, py, deer.x, deer.y)) continue;
       p.x = px;
@@ -260,7 +260,7 @@ export function stageShot(name, world) {
       placed = true;
     }
     if (!placed) {
-      p.x = deer.x - 190;
+      p.x = deer.x - 150;
       p.y = deer.y;
     }
     p.angle = Math.atan2(deer.y - p.y, deer.x - p.x);
@@ -351,14 +351,17 @@ export function stageShot(name, world) {
     const f2 = world.state.fires[0];
     const c2 = world.state.carcasses[0];
     if (f2) {
-      p.x = f2.x - 110;
-      p.y = f2.y + 60;
+      p.x = f2.x - 130;
+      p.y = f2.y + 85;
       if (c2) {
-        // Beside the fire, on the far side of the view axis from the flames:
-        // close to the firelight, and clear of the hunter's silhouette.
+        // Beyond the fire from the hunter, broadside to the camera:
+        // hunter — fire — carcass in a line, all inside the firelight.
         const base = Math.atan2(f2.y - p.y, f2.x - p.x);
-        c2.x = p.x + Math.cos(base - 0.2) * 95;
-        c2.y = p.y + Math.sin(base - 0.2) * 95;
+        c2.x = f2.x + Math.cos(base) * 65;
+        c2.y = f2.y + Math.sin(base) * 65;
+        // Head toward the camera: the lying deer's head sticks out on the
+        // -x side of its group, so -PI/2 puts the antlers on the camera side.
+        c2.angle = base - Math.PI / 2;
         // The autopilot harvests kills, which empties the carcass and hides
         // its mesh — put the meat back so the kill reads in the frame.
         c2.meat = 2;
