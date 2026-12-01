@@ -52,6 +52,50 @@ function canvasTexture(w, h, paint) {
   return tex;
 }
 
+/** Normal map from a photo: Sobel on luminance, downscaled for speed. The
+ * relief this adds is what makes bark, floor and fur catch the light
+ * instead of reading as a flat print. Runs once per photo, at load; the
+ * green channel follows the OpenGL convention (up in texture space). */
+function normalMapFromImage(img, strength, rx, ry) {
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  const w = Math.min(srcW, 512);
+  const h = Math.max(1, Math.round((w * srcH) / srcW));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0, w, h);
+  const src = g.getImageData(0, 0, w, h).data;
+  const out = g.createImageData(w, h);
+  const dst = out.data;
+  const lum = (x, y) => {
+    const xx = (x + w) % w;
+    const yy = (y + h) % h;
+    const i = (yy * w + xx) * 4;
+    return (src[i] * 0.299 + src[i + 1] * 0.587 + src[i + 2] * 0.114) / 255;
+  };
+  const s = strength || 1.6;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const dx = (lum(x + 1, y) - lum(x - 1, y)) * s;
+      const dy = (lum(x, y + 1) - lum(x, y - 1)) * s;
+      const inv = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+      const i = (y * w + x) * 4;
+      dst[i] = (-dx * inv * 0.5 + 0.5) * 255;
+      dst[i + 1] = (dy * inv * 0.5 + 0.5) * 255;
+      dst[i + 2] = (inv * 0.5 + 0.5) * 255;
+      dst[i + 3] = 255;
+    }
+  }
+  g.putImageData(out, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.MirroredRepeatWrapping;
+  tex.wrapT = THREE.MirroredRepeatWrapping;
+  tex.repeat.set(rx || 1, ry || 1);
+  return tex;
+}
+
 export function createRenderer(canvas, hud) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -512,7 +556,7 @@ export function createRenderer(canvas, hud) {
   );
   {
     const rnd = mulberry(2024);
-    const canopyCols = [new THREE.Color(0x8a9a72), new THREE.Color(0x9aaa80), new THREE.Color(0x7a8a66)];
+    const canopyCols = [new THREE.Color(0x8a9a72), new THREE.Color(0x9aaa80), new THREE.Color(0x7a8a66), new THREE.Color(0x6a7a56), new THREE.Color(0xa8b888)];
     for (let i = 0; i < FOREST_COUNT; i += 1) {
       const wx = 40 + rnd() * (WORLD.width - 80);
       const wy = 40 + rnd() * (WORLD.height - 80);
@@ -529,7 +573,7 @@ export function createRenderer(canvas, hud) {
           sx: 22 + rnd() * 12,
           sy: 14 + rnd() * 8,
           sz: 20 + rnd() * 12,
-          color: canopyCols[Math.floor(rnd() * 3)],
+          color: canopyCols[Math.floor(rnd() * 5)],
         });
       }
       forestBase.push({
@@ -651,6 +695,104 @@ export function createRenderer(canvas, hud) {
   branchMesh.castShadow = true;
   scene.add(branchMesh);
 
+  // ---- per-tree bark tints: the same photo, four warm/cool/grey reads ----
+  {
+    const rnd = mulberry(6060);
+    const tints = [new THREE.Color(0xffffff), new THREE.Color(0xefe4d2), new THREE.Color(0xdde2cc), new THREE.Color(0xe8d8c0)];
+    for (let i = 0; i < FOREST_COUNT; i += 1) {
+      const t = tints[Math.floor(rnd() * tints.length)];
+      trunkMesh.setColorAt(i, t);
+      for (let b = 0; b < 3; b += 1) branchMesh.setColorAt(i * 3 + b, t);
+    }
+    trunkMesh.instanceColor.needsUpdate = true;
+    branchMesh.instanceColor.needsUpdate = true;
+    for (let i = 0; i < 36; i += 1) logMesh.setColorAt(i, tints[Math.floor(rnd() * tints.length)]);
+    logMesh.instanceColor.needsUpdate = true;
+  }
+
+  // ---- individual leaves on the canopy rims: without them the blobs read
+  // as smooth balls on sticks. Each card is a small cluster of pointed
+  // leaves on a transparent card, stuck to the outside of a canopy blob
+  // so the silhouette breaks up — especially on the trees near the camera.
+  const leafCardTex = canvasTexture(128, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const rnd = mulberry(7777);
+    const greens = ['#5a7a3a', '#6b8a42', '#4a6a30', '#7a9a50', '#557233'];
+    for (let i = 0; i < 5; i += 1) {
+      const cx = 22 + rnd() * (w - 44);
+      const cy = 22 + rnd() * (h - 44);
+      const len = 34 + rnd() * 22;
+      const wid = 14 + rnd() * 8;
+      const a = rnd() * Math.PI * 2;
+      g.save();
+      g.translate(cx, cy);
+      g.rotate(a);
+      g.fillStyle = greens[i % greens.length];
+      g.beginPath();
+      g.moveTo(0, -len / 2);
+      g.quadraticCurveTo(wid / 2, -len * 0.15, wid * 0.32, len * 0.2);
+      g.quadraticCurveTo(wid * 0.28, len * 0.42, 0, len / 2);
+      g.quadraticCurveTo(-wid * 0.28, len * 0.42, -wid * 0.32, len * 0.2);
+      g.quadraticCurveTo(-wid / 2, -len * 0.15, 0, -len / 2);
+      g.fill();
+      g.strokeStyle = 'rgba(30, 50, 20, 0.45)';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(0, -len / 2 + 2);
+      g.lineTo(0, len / 2 - 2);
+      g.stroke();
+      g.restore();
+    }
+  });
+  const LEAF_CARDS_PER_BLOB = 4;
+  const leafCardMesh = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(24, 18),
+    new THREE.MeshStandardMaterial({ map: leafCardTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }),
+    FOREST_COUNT * 5 * LEAF_CARDS_PER_BLOB,
+  );
+  leafCardMesh.receiveShadow = true;
+  leafCardMesh.frustumCulled = false;
+  scene.add(leafCardMesh);
+  const leafCardBase = [];
+  const leafCardTree = [];
+  {
+    const rnd = mulberry(31337);
+    const ld = new THREE.Object3D();
+    const cols = [new THREE.Color(0xffffff), new THREE.Color(0xe8f0d0), new THREE.Color(0xd0e0b8), new THREE.Color(0xc8d8a8)];
+    let idx = 0;
+    for (let i = 0; i < FOREST_COUNT; i += 1) {
+      const t = forestBase[i];
+      for (let b = 0; b < 5; b += 1) {
+        const bl = t.blobs[b];
+        for (let k = 0; k < LEAF_CARDS_PER_BLOB; k += 1) {
+          // a point on the blob ellipsoid, biased to the lower half the
+          // camera actually sees from the ground
+          let ux = rnd() * 2 - 1;
+          let uy = rnd() * 2 - 1;
+          let uz = rnd() * 2 - 1;
+          const ul = Math.hypot(ux, uy, uz) || 1;
+          ux /= ul; uy /= ul; uz /= ul;
+          if (uy > 0.4) uy = 0.4 - rnd() * 0.5;
+          const px = t.x + bl.dx + ux * bl.sx * 1.0;
+          const py = bl.dy + uy * bl.sy * 1.0;
+          const pz = t.z + bl.dz + uz * bl.sz * 1.0;
+          ld.position.set(px, py, pz);
+          ld.lookAt(px + ux, py + uy, pz + uz);
+          ld.rotateZ(rnd() * Math.PI * 2);
+          const s = 1.0 + rnd() * 0.5;
+          ld.scale.set(s, s, s);
+          ld.updateMatrix();
+          leafCardBase.push(ld.matrix.clone());
+          leafCardTree.push(i);
+          leafCardMesh.setColorAt(idx, cols[Math.floor(rnd() * cols.length)]);
+          idx += 1;
+        }
+      }
+    }
+    leafCardMesh.instanceColor.needsUpdate = true;
+  }
+  const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0);
+
   // ---- fallen-leaf drifts: leaves pile up under the trees, not everywhere --
   // A few large leaves per drift, clustered at tree bases — the floor photo
   // already carries the fine moss/soil detail, so these are the only loose
@@ -697,6 +839,7 @@ export function createRenderer(canvas, hud) {
   scene.add(leafMesh);
   function syncForest(state) {
     const spots = [];
+    const forestOk = [];
     const pp = toThree(state.player.x, state.player.y);
     spots.push([pp.x, pp.z, 200]);
     for (const d of state.deer) { const q = toThree(d.x, d.y); spots.push([q.x, q.z, 200]); }
@@ -713,6 +856,7 @@ export function createRenderer(canvas, hud) {
     for (let i = 0; i < forestBase.length; i += 1) {
       const t = forestBase[i];
       const ok = clear(t.x, t.z);
+      forestOk[i] = ok;
       _dummy.position.set(t.x, t.y + 75 * t.trunkSy, t.z);
       _dummy.rotation.set(0, t.rotY, 0);
       _dummy.scale.set(ok ? t.trunkS : 0, ok ? t.trunkSy : 0, ok ? t.trunkS : 0);
@@ -734,6 +878,11 @@ export function createRenderer(canvas, hud) {
     branchMesh.instanceMatrix.needsUpdate = true;
     trunkMesh.instanceMatrix.needsUpdate = true;
     canopyMesh.instanceMatrix.needsUpdate = true;
+    // leaf cards ride their tree: visible only where the canopy is visible
+    for (let k = 0; k < leafCardBase.length; k += 1) {
+      leafCardMesh.setMatrixAt(k, forestOk[leafCardTree[k]] ? leafCardBase[k] : ZERO_MAT);
+    }
+    leafCardMesh.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < bushBase.length; i += 1) {
       const b = bushBase[i];
       const ok = clear(b.x, b.z);
@@ -808,6 +957,13 @@ export function createRenderer(canvas, hud) {
     }),
     roughness: 1,
   });
+
+  // bark variants: warm, cool and grey tints of the same photo, so no two
+  // trunks read as the same tree (the photo swap-in tints them below)
+  const barkMats = [M.bark];
+  for (const tint of [0x4a3626, 0x3a3428]) {
+    barkMats.push(new THREE.MeshStandardMaterial({ color: tint, roughness: 1, map: grainTex }));
+  }
 
   // ---- the hunter: rounded, natural shapes — tapered torso, jointed limbs ----
   function buildHunter() {
@@ -1297,10 +1453,12 @@ export function createRenderer(canvas, hud) {
 
   // ---- resources: mesquite trees, rocks, prickly pear, yucca (synced to state) ----
   const resourceMeshes = new Map();
-  function buildResourceMesh(kind) {
+  function buildResourceMesh(kind, r) {
     const g = new THREE.Group();
     if (kind === KIND_MESQUITE) {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(5, 7, 62, 7), M.bark);
+      // one of three bark tints, hashed from the resource position
+      const barkMat = barkMats[Math.abs(Math.floor((r.x * 7 + r.y * 13) % barkMats.length))];
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(5, 7, 62, 7), barkMat);
       trunk.position.y = 31;
       trunk.rotation.z = 0.08;
       trunk.castShadow = true;
@@ -1320,7 +1478,7 @@ export function createRenderer(canvas, hud) {
         g.add(c);
       }
       // a second leaning branch so the trunk is not a bare pole
-      const branch = new THREE.Mesh(new THREE.CylinderGeometry(3, 4.5, 34, 6), M.bark);
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(3, 4.5, 34, 6), barkMat);
       branch.position.set(10, 44, 4);
       branch.rotation.z = -0.5;
       branch.castShadow = true;
@@ -1363,7 +1521,7 @@ export function createRenderer(canvas, hud) {
     for (const r of state.resources) {
       let mesh = resourceMeshes.get(r);
       if (!mesh) {
-        mesh = buildResourceMesh(r.kind);
+        mesh = buildResourceMesh(r.kind, r);
         resourceMeshes.set(r, mesh);
         scene.add(mesh);
       }
@@ -1498,8 +1656,11 @@ export function createRenderer(canvas, hud) {
       u.armR.rotation.set(-0.1, 0, 0.15);
       u.handL.position.set(-18, 34, 6);
       u.handR.position.set(18, 34, 6);
-      u.bow.position.set(0, 18, 15);
-      u.bow.rotation.set(0, 0, 1.45);
+      // The bow leans at the hunter's side, butt on the ground, tip against
+      // the shoulder — on the fire side, so the firelight rims it and it
+      // reads from the camera behind, clear of the carcass.
+      u.bow.position.set(24, 40, 4);
+      u.bow.rotation.set(0.1, 0, 0.35);
       u.arrow.visible = false;
       hunter.visible = !(p.invulnerable > 0 && Math.floor(p.invulnerable * 10) % 2 === 0);
       return;
@@ -1927,30 +2088,63 @@ export function createRenderer(canvas, hud) {
     groundMat.bumpMap = tex;
     groundMat.bumpScale = 0.5;
     groundMat.color.setHex(0xffffff);
+    try {
+      groundMat.normalMap = normalMapFromImage(tex.image, 1.6, 5, 3);
+      groundMat.normalScale.set(0.9, 0.9);
+    } catch { /* relief is optional; the colour map still stands */ }
     groundMat.needsUpdate = true;
     const mossPhoto = tex.clone();
     mossPhoto.repeat.set(1, 1);
     mossPhoto.needsUpdate = true;
     mossMat.map = mossPhoto;
     mossMat.color.setHex(0xffffff);
+    try {
+      mossMat.normalMap = normalMapFromImage(tex.image, 1.4, 1, 1);
+      mossMat.normalScale.set(0.7, 0.7);
+    } catch { /* relief is optional */ }
     mossMat.needsUpdate = true;
   });
   loadPhoto('textures/bark.jpg', (tex) => {
     tex.repeat.set(2, 5);
-    for (const mat of [M.bark, trunkMat, logMat]) {
+    let nrm = null;
+    try { nrm = normalMapFromImage(tex.image, 1.6, 2, 5); } catch { /* relief is optional */ }
+    const barkTints = [0xffffff, 0xf0e0c8, 0xd8e0cc];
+    for (let i = 0; i < barkMats.length; i += 1) {
+      const mat = barkMats[i];
       mat.map = tex;
       mat.bumpMap = tex;
       mat.bumpScale = 0.4;
+      if (nrm) {
+        mat.normalMap = nrm;
+        mat.normalScale.set(0.8, 0.8);
+      }
+      mat.color.setHex(barkTints[i]);
+      mat.needsUpdate = true;
+    }
+    for (const mat of [trunkMat, logMat]) {
+      mat.map = tex;
+      mat.bumpMap = tex;
+      mat.bumpScale = 0.4;
+      if (nrm) {
+        mat.normalMap = nrm;
+        mat.normalScale.set(0.8, 0.8);
+      }
       mat.color.setHex(0xffffff);
       mat.needsUpdate = true;
     }
   });
   loadPhoto('textures/foliage.jpg', (tex) => {
     tex.repeat.set(2, 1);
+    let nrm = null;
+    try { nrm = normalMapFromImage(tex.image, 1.4, 2, 1); } catch { /* relief is optional */ }
     for (const mat of [canopyMat, bushMat, M.leaf, M.leaf2]) {
       mat.map = tex;
       mat.bumpMap = tex;
       mat.bumpScale = 0.25;
+      if (nrm) {
+        mat.normalMap = nrm;
+        mat.normalScale.set(0.5, 0.5);
+      }
       mat.color.setHex(0xffffff);
       mat.needsUpdate = true;
     }
@@ -1961,6 +2155,10 @@ export function createRenderer(canvas, hud) {
     M.deerCoat.bumpMap = tex;
     M.deerCoat.bumpScale = 0.25;
     M.deerCoat.color.setHex(0xffffff);
+    try {
+      M.deerCoat.normalMap = normalMapFromImage(tex.image, 1.4, 1, 1);
+      M.deerCoat.normalScale.set(0.7, 0.7);
+    } catch { /* relief is optional */ }
     M.deerCoat.needsUpdate = true;
     const bellyFur = tex.clone();
     bellyFur.repeat.set(1, 1);
@@ -1968,6 +2166,10 @@ export function createRenderer(canvas, hud) {
     M.deerBelly.map = bellyFur;
     M.deerBelly.bumpMap = bellyFur;
     M.deerBelly.bumpScale = 0.25;
+    try {
+      M.deerBelly.normalMap = normalMapFromImage(tex.image, 1.4, 1, 1);
+      M.deerBelly.normalScale.set(0.7, 0.7);
+    } catch { /* relief is optional */ }
     M.deerBelly.needsUpdate = true;
   });
   const ready = Promise.race([

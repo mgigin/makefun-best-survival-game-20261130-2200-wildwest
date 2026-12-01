@@ -45,11 +45,15 @@
   .panel-box p { margin: 5px 0; font-size: 17px; color: #c9b896; line-height: 1.45; }
   .panel-prompt { margin-top: 20px; font-size: 19px; color: #ffd76a; font-weight: 700; }
   #hint { position: absolute; top: 132px; left: 14px; font-size: 12px; color: rgba(245,234,210,0.75); text-shadow: 0 1px 2px #000; }
+  /* cinematic vignette: soft darkening at the frame edges, like a camera
+     lens — subtle enough that the HUD panels stay readable */
+  #vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(0,0,0,0.26) 100%); pointer-events: none; }
 </style>
 </head>
 <body>
 <canvas id="game" aria-label="Wild West Hunt: a survival game. Track deer through the forest, draw your bow and take the shot, cook venison at your campfire, and survive five nights in the woods while coyotes hunt in the dark."></canvas>
 <div id="hud">
+  <div id="vignette"></div>
   <div id="vitals" class="panel"></div>
   <div id="clock" class="panel"></div>
   <div id="pack" class="panel"></div>
