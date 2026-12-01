@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wild West Hunt — Survive the Prairie Night</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2a3a; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #hud { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f5ead2; }
+  .panel { position: absolute; background: rgba(12,10,6,0.72); border: 1px solid rgba(255,230,180,0.28); border-radius: 6px; padding: 10px 12px; }
+  #vitals { top: 12px; left: 14px; width: 330px; }
+  .bar { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+  .bar-label { width: 58px; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+  .bar-track { flex: 1; height: 14px; background: #20293d; border: 1px solid rgba(255,255,255,0.3); }
+  .bar-fill { height: 100%; }
+  .bar-fill.health { background: #e05a4e; } .bar-fill.hunger { background: #e8a33d; } .bar-fill.warmth { background: #5ab8e8; } .bar-fill.danger { background: #ff2a1e; }
+  .bar-val { width: 28px; text-align: right; font-size: 13px; font-weight: 700; }
+  #clock { top: 12px; left: 50%; transform: translateX(-50%); width: 300px; text-align: center; }
+  .clock-day { font-size: 19px; font-weight: 700; letter-spacing: 1px; }
+  .clock-phase { font-size: 13px; color: #c9b896; margin: 3px 0 7px; }
+  .clock-bar { height: 5px; background: #20293d; }
+  .clock-bar div { height: 100%; background: linear-gradient(90deg,#ffd76a,#ff9a3c,#7a5ae8,#2a3c6e); }
+  #pack { top: 12px; right: 14px; width: 132px; }
+  .pack-title { font-size: 13px; font-weight: 700; color: #c9b896; letter-spacing: 1px; margin-bottom: 5px; }
+  .pack-row { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; }
+  .pack-row b { color: #ffd76a; }
+  #score { position: absolute; top: 252px; right: 14px; font-size: 15px; font-weight: 700; color: #ffd76a; text-shadow: 0 1px 3px #000; }
+  #craft { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+  .craft-slot { width: 168px; background: rgba(12,10,6,0.72); border: 1px solid rgba(255,230,180,0.28); border-radius: 5px; padding: 8px 10px; }
+  .craft-slot b { display: block; font-size: 14px; }
+  .craft-slot span { font-size: 11px; color: #c9b896; }
+  .craft-slot i { float: right; font-style: normal; font-size: 12px; color: #7be3a8; font-weight: 700; }
+  .craft-slot.afford { border-color: #ffd76a; }
+  .craft-slot.owned { border-color: #7be3a8; background: rgba(123,227,168,0.18); }
+  #drawbar { position: absolute; bottom: 86px; left: 50%; transform: translateX(-50%); width: 320px; text-align: center; display: none; }
+  .draw-track { height: 10px; background: rgba(0,0,0,0.6); border: 1px solid #ffd76a; border-radius: 5px; }
+  .draw-fill { height: 100%; background: #ffd76a; border-radius: 4px; }
+  #drawbar span { font-size: 13px; font-weight: 700; letter-spacing: 2px; text-shadow: 0 1px 3px #000; }
+  #reticle { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid rgba(255,215,106,0.9); border-radius: 50%; display: none; box-shadow: 0 0 6px rgba(0,0,0,0.6); }
+  #panel { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
+  .panel-box { width: 640px; max-width: 92vw; background: rgba(8,10,6,0.88); border: 2px solid #ffd76a; border-radius: 8px; padding: 28px 34px; text-align: center; }
+  .panel-box h1 { margin: 0 0 14px; font-size: 42px; letter-spacing: 3px; }
+  .panel-box p { margin: 5px 0; font-size: 17px; color: #c9b896; line-height: 1.45; }
+  .panel-prompt { margin-top: 20px; font-size: 19px; color: #ffd76a; font-weight: 700; }
+  #hint { position: absolute; top: 132px; left: 14px; font-size: 12px; color: rgba(245,234,210,0.75); text-shadow: 0 1px 2px #000; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Wild West Hunt: a survival game. Track deer through tall grass, draw your bow and take the shot, cook venison at your campfire, and survive five nights on the prairie while coyotes hunt in the dark."></canvas>
+<div id="hud">
+  <div id="vitals" class="panel"></div>
+  <div id="clock" class="panel"></div>
+  <div id="pack" class="panel"></div>
+  <div id="score"></div>
+  <div id="craft"></div>
+  <div id="drawbar"></div>
+  <div id="reticle"></div>
+  <div id="panel"></div>
+  <div id="hint">WASD move · Hold E gather · Hold Space draw bow, release to loose · Shift sneak · Q eat · 1-6 craft · P pause · M mute</div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
