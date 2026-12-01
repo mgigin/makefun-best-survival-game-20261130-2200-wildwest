@@ -1,10 +1,11 @@
 // Drawing only: the world's state and the current screen in, pixels out.
-// A Three.js prairie in warm daylight: rolling dirt and dry grass, a big sky
-// with drifting clouds, a low warm sun with soft shadows, instanced grass
-// that sways in the wind, and a hunter, deer and coyotes built from plain
-// geometry with natural, unsaturated colours. The camera is third-person
-// behind the hunter's shoulder and closes in over the shoulder when the bow
-// is drawn. The HUD is DOM over the canvas, so it stays crisp in screenshots.
+// A Three.js deep forest in dappled daylight: a mossy floor with low ferns,
+// tall trunks with layered canopies, faint god rays through the leaves, and
+// a hunter, deer and coyotes built from plain geometry dressed in
+// photographic textures (bark, mossy forest floor, foliage, deer fur).
+// The camera is third-person behind the hunter's
+// shoulder and closes in over the shoulder when the bow is drawn. The HUD is
+// DOM over the canvas, so it stays crisp in screenshots.
 
 import * as THREE from 'three';
 import { DAY, FIRE, PALETTE, PLAYER, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN, VIEW, WORLD } from './config.js';
@@ -57,11 +58,14 @@ export function createRenderer(canvas, hud) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.12;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xdfe8f0, 260, 2000);
+  scene.fog = new THREE.Fog(0xc9d4bd, 200, 1500);
+  // materials captured here so the photographic maps can swap in later
+  let groundMat = null; let mossMat = null; let bushMat = null;
+  let logMat = null; let trunkMat = null; let canopyMat = null;
   const camera = new THREE.PerspectiveCamera(55, VIEW.width / VIEW.height, 0.5, 3200);
 
   const timeUniform = { value: 0 };
@@ -70,9 +74,9 @@ export function createRenderer(canvas, hud) {
 
   // ---- sky: gradient dome + sun disc + drifting clouds ----
   const skyUniforms = {
-    uTop: { value: new THREE.Color(0x4a90d9) },
-    uHorizon: { value: new THREE.Color(0xd8e4ea) },
-    uBottom: { value: new THREE.Color(0xb08a5e) },
+    uTop: { value: new THREE.Color(0x5a8fc0) },
+    uHorizon: { value: new THREE.Color(0xd6e2cc) },
+    uBottom: { value: new THREE.Color(0x6b7a4a) },
   };
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1500, 24, 16),
@@ -130,6 +134,73 @@ export function createRenderer(canvas, hud) {
   });
   grainTex.wrapS = THREE.RepeatWrapping;
   grainTex.wrapT = THREE.RepeatWrapping;
+  // woven / worn canvas textures for the small materials (flannel, denim,
+  // leather, felt, mossy stone) — photographic maps cover the big surfaces
+  const leatherTex = canvasTexture(128, 128, (g, w, h) => {
+    g.fillStyle = '#7d5c36';
+    g.fillRect(0, 0, w, h);
+    const rnd = mulberry(881);
+    for (let i = 0; i < 60; i += 1) {
+      g.strokeStyle = `rgba(60, 38, 18, ${0.12 + rnd() * 0.2})`;
+      g.lineWidth = 1 + rnd() * 1.5;
+      g.beginPath();
+      const x = rnd() * w;
+      const y = rnd() * h;
+      g.moveTo(x, y);
+      g.lineTo(x + (rnd() - 0.5) * 30, y + (rnd() - 0.5) * 12);
+      g.stroke();
+    }
+    for (let i = 0; i < 300; i += 1) {
+      g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,220,170,0.06)';
+      g.fillRect(rnd() * w, rnd() * h, 2, 2);
+    }
+  });
+  const feltTex = canvasTexture(128, 128, (g, w, h) => {
+    g.fillStyle = '#6b4a2a';
+    g.fillRect(0, 0, w, h);
+    const rnd = mulberry(882);
+    for (let i = 0; i < 900; i += 1) {
+      g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,210,160,0.08)';
+      g.fillRect(rnd() * w, rnd() * h, 1.5, 1.5);
+    }
+  });
+  const denimTex = canvasTexture(128, 128, (g, w, h) => {
+    g.fillStyle = '#3a3f4a';
+    g.fillRect(0, 0, w, h);
+    const rnd = mulberry(883);
+    g.strokeStyle = 'rgba(255,255,255,0.05)';
+    g.lineWidth = 1;
+    for (let x = -h; x < w; x += 4) {
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x + h, h);
+      g.stroke();
+    }
+    for (let i = 0; i < 200; i += 1) {
+      g.fillStyle = 'rgba(0,0,0,0.08)';
+      g.fillRect(rnd() * w, rnd() * h, 2, 1);
+    }
+  });
+  const mossyStoneTex = canvasTexture(128, 128, (g, w, h) => {
+    g.fillStyle = '#6f7468';
+    g.fillRect(0, 0, w, h);
+    const rnd = mulberry(884);
+    for (let i = 0; i < 60; i += 1) {
+      const x = rnd() * w;
+      const y = rnd() * h;
+      const r = 6 + rnd() * 22;
+      g.fillStyle = rnd() < 0.55 ? 'rgba(74, 94, 56, 0.5)' : 'rgba(138, 143, 122, 0.4)';
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (let i = 0; i < 300; i += 1) {
+      g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.07)';
+      g.fillRect(rnd() * w, rnd() * h, 2, 2);
+    }
+  });
+  mossyStoneTex.wrapS = THREE.RepeatWrapping;
+  mossyStoneTex.wrapT = THREE.RepeatWrapping;
 
   const clouds = [];
   {
@@ -160,16 +231,16 @@ export function createRenderer(canvas, hud) {
   sun.shadow.bias = -0.0006;
   scene.add(sun);
   scene.add(sun.target);
-  const hemi = new THREE.HemisphereLight(0xbfd9ff, 0x8a6f4d, 0.85);
+  const hemi = new THREE.HemisphereLight(0xbfd9ff, 0x5a6b3a, 0.85);
   scene.add(hemi);
   const moon = new THREE.DirectionalLight(0x8fa8d8, 0);
   moon.position.set(-300, 500, -200);
   scene.add(moon);
   scene.add(moon.target);
 
-  // ---- terrain: displaced plane with a painted dirt/grass texture ----
+  // ---- terrain: displaced plane with a painted forest-floor texture ----
   const groundTex = canvasTexture(1024, 640, (g, w, h) => {
-    g.fillStyle = '#a97e56';
+    g.fillStyle = '#46522f';
     g.fillRect(0, 0, w, h);
     const rnd = mulberry(777);
     for (let i = 0; i < 2600; i += 1) {
@@ -177,7 +248,7 @@ export function createRenderer(canvas, hud) {
       const y = rnd() * h;
       const r = 3 + rnd() * 26;
       const c = rnd();
-      g.fillStyle = c < 0.45 ? 'rgba(185, 167, 94, 0.20)' : c < 0.75 ? 'rgba(125, 92, 62, 0.22)' : 'rgba(125, 143, 74, 0.16)';
+      g.fillStyle = c < 0.3 ? 'rgba(122, 92, 46, 0.22)' : c < 0.55 ? 'rgba(90, 70, 40, 0.24)' : c < 0.8 ? 'rgba(47, 61, 34, 0.22)' : 'rgba(77, 107, 47, 0.16)';
       g.beginPath();
       g.ellipse(x, y, r, r * 0.6, rnd() * Math.PI, 0, Math.PI * 2);
       g.fill();
@@ -200,94 +271,165 @@ export function createRenderer(canvas, hud) {
       pos.setY(i, terrainHeight(x, z));
     }
     geo.computeVertexNormals();
-    const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1, metalness: 0 }));
+    groundMat = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.4, roughness: 1, metalness: 0 });
+    const ground = new THREE.Mesh(geo, groundMat);
     ground.receiveShadow = true;
     scene.add(ground);
   }
 
-  // ---- grass: instanced tufts with wind sway ----
-  const grassTex = canvasTexture(64, 64, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    for (let i = 0; i < 9; i += 1) {
-      const x = 8 + i * 6 + (Math.random() - 0.5) * 4;
-      g.strokeStyle = i % 2 === 0 ? '#d8c46e' : '#b8b068';
-      g.lineWidth = 2.2;
-      g.beginPath();
-      g.moveTo(x, h);
-      g.quadraticCurveTo(x + (Math.random() - 0.5) * 10, h * 0.5, x + (Math.random() - 0.5) * 16, 4 + Math.random() * 10);
-      g.stroke();
+  // ---- forest floor: low ferns + moss patches (NO tall spiky grass tufts) ----
+  // A fern is a rosette of arching fronds, calf-high at most: each frond is a
+  // bent plane, six of them per fern, so the shape reads as a fern and never
+  // as a spike. Nothing on the floor rises above the hunter's knee.
+  const frondGeo = new THREE.PlaneGeometry(8, 11, 1, 4);
+  {
+    const fp = frondGeo.attributes.position;
+    for (let i = 0; i < fp.count; i += 1) {
+      const t = (fp.getY(i) + 5.5) / 11; // 0 at the base, 1 at the tip
+      fp.setZ(i, -t * t * 6); // arch outward
+      fp.setX(i, fp.getX(i) * (1 - t * 0.45)); // taper toward the tip
     }
-  });
-  const grassMat = new THREE.MeshStandardMaterial({ map: grassTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1, metalness: 0 });
-  grassMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = timeUniform;
-    shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-       #ifdef USE_INSTANCING
-         vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-         float sw = sin(uTime * 1.6 + ip.x * 0.08 + ip.z * 0.11) * 0.9 * uv.y * uv.y;
-         transformed.x += sw;
-         transformed.z += sw * 0.6;
-       #endif`,
-    );
-  };
-  const GRASS_COUNT = 1600;
-  const grass = new THREE.InstancedMesh(new THREE.PlaneGeometry(14, 12), grassMat, GRASS_COUNT * 3);
-  grass.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    frondGeo.computeVertexNormals();
+  }
+  const fernMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, side: THREE.DoubleSide, map: grainTex });
+  const fernLeafMat = new THREE.MeshStandardMaterial({ color: 0x4d6b2f, roughness: 1, side: THREE.DoubleSide, map: grainTex });
+  const FERN_COUNT = 240;
+  const FRONDS_PER_FERN = 6;
+  const ferns = new THREE.InstancedMesh(frondGeo, fernMat, FERN_COUNT * FRONDS_PER_FERN);
   {
     const rnd = mulberry(4242);
     const dummy = new THREE.Object3D();
     const col = new THREE.Color();
     let idx = 0;
-    for (let i = 0; i < GRASS_COUNT; i += 1) {
+    for (let i = 0; i < FERN_COUNT; i += 1) {
       const wx = 40 + rnd() * (WORLD.width - 80);
       const wy = 40 + rnd() * (WORLD.height - 80);
       const p = toThree(wx, wy);
-      const s = 0.7 + rnd() * 0.5;
-      for (let k = 0; k < 3; k += 1) {
-        dummy.position.set(p.x + (rnd() - 0.5) * 8, p.y + 6 * s, p.z + (rnd() - 0.5) * 8);
-        dummy.rotation.set(0, (k * Math.PI) / 3 + rnd() * 0.5, 0);
+      const s = 0.6 + rnd() * 0.35;
+      for (let k = 0; k < FRONDS_PER_FERN; k += 1) {
+        const a = (k / FRONDS_PER_FERN) * Math.PI * 2 + rnd() * 0.5;
+        dummy.position.set(p.x + Math.cos(a) * 3, p.y + 6 * s, p.z + Math.sin(a) * 3);
+        dummy.rotation.set(-0.55, a, 0);
         dummy.scale.set(s, s, s);
         dummy.updateMatrix();
-        grass.setMatrixAt(idx, dummy.matrix);
-        col.setHSL(0.12 + rnd() * 0.05, 0.35 + rnd() * 0.18, 0.55 + rnd() * 0.16);
-        grass.setColorAt(idx, col);
+        ferns.setMatrixAt(idx, dummy.matrix);
+        col.setHSL(0.26 + rnd() * 0.04, 0.35 + rnd() * 0.15, 0.5 + rnd() * 0.12);
+        ferns.setColorAt(idx, col);
         idx += 1;
       }
     }
-    grass.count = idx;
+    ferns.count = idx;
   }
-  grass.receiveShadow = true;
-  scene.add(grass);
+  ferns.receiveShadow = true;
+  scene.add(ferns);
 
-  // ---- sagebrush + rocks: instanced ----
-  const sage = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(16, 0),
-    new THREE.MeshStandardMaterial({ color: 0x6f7d5e, roughness: 1, flatShading: true, map: grainTex }),
-    260,
+  // moss: flat dark blotches hugging the ground
+  const mossTex = canvasTexture(128, 128, (g, w, h) => {
+    g.fillStyle = '#3d5230';
+    g.fillRect(0, 0, w, h);
+    const rnd = mulberry(5150);
+    for (let i = 0; i < 240; i += 1) {
+      const x = rnd() * w;
+      const y = rnd() * h;
+      const r = 4 + rnd() * 16;
+      g.fillStyle = rnd() < 0.5 ? 'rgba(47, 61, 34, 0.35)' : 'rgba(77, 107, 47, 0.30)';
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+  const moss = new THREE.InstancedMesh(
+    new THREE.CircleGeometry(1, 12),
+    (mossMat = new THREE.MeshStandardMaterial({ map: mossTex, roughness: 1 })),
+    120,
   );
   {
-    const rnd = mulberry(99);
+    const rnd = mulberry(7777);
     const dummy = new THREE.Object3D();
-    for (let i = 0; i < 260; i += 1) {
+    const col = new THREE.Color();
+    for (let i = 0; i < 120; i += 1) {
       const wx = 40 + rnd() * (WORLD.width - 80);
       const wy = 40 + rnd() * (WORLD.height - 80);
       const p = toThree(wx, wy);
-      dummy.position.set(p.x, p.y + 6, p.z);
-      dummy.rotation.set(0, rnd() * Math.PI, 0);
-      dummy.scale.set(0.5 + rnd() * 0.5, 0.4 + rnd() * 0.3, 0.5 + rnd() * 0.5);
+      dummy.position.set(p.x, p.y + 0.4, p.z);
+      dummy.rotation.set(-Math.PI / 2, 0, rnd() * Math.PI);
+      const s = 12 + rnd() * 18;
+      dummy.scale.set(s, s * 0.7, 1);
       dummy.updateMatrix();
-      sage.setMatrixAt(i, dummy.matrix);
+      moss.setMatrixAt(i, dummy.matrix);
+      col.setHSL(0.26 + rnd() * 0.03, 0.3 + rnd() * 0.15, 0.5 + rnd() * 0.12);
+      moss.setColorAt(i, col);
     }
   }
-  sage.castShadow = true;
-  sage.receiveShadow = true;
-  scene.add(sage);
+  moss.receiveShadow = true;
+  scene.add(moss);
+
+  // ---- leafy forest bushes: low dense leaf clusters, never balls on sticks ----
+  // Each bush is 4 flattened leaf blobs hugging the ground (total height ~14,
+  // below the hunter's knee). Kept clear of the player, deer, fires and
+  // carcasses every frame so they never sit on a sightline.
+  const BUSH_COUNT = 70;
+  const bushMesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(10, 8, 6),
+    (bushMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, map: grainTex })),
+    BUSH_COUNT * 4,
+  );
+  const bushBase = [];
+  {
+    const rnd = mulberry(99);
+    const cols = [new THREE.Color(0x7a8a66), new THREE.Color(0x8a9a72)];
+    for (let i = 0; i < BUSH_COUNT; i += 1) {
+      const wx = 40 + rnd() * (WORLD.width - 80);
+      const wy = 40 + rnd() * (WORLD.height - 80);
+      const p = toThree(wx, wy);
+      const blobs = [];
+      for (let b = 0; b < 4; b += 1) {
+        blobs.push({
+          dx: (rnd() - 0.5) * 14,
+          dy: 5 + rnd() * 5,
+          dz: (rnd() - 0.5) * 14,
+          s: 0.8 + rnd() * 0.5,
+          color: cols[Math.floor(rnd() * 2)],
+        });
+      }
+      bushBase.push({ x: p.x, y: p.y, z: p.z, blobs });
+    }
+    // colours are set once; only the matrices move when a bush is cleared
+    for (let i = 0; i < BUSH_COUNT; i += 1) {
+      for (let b = 0; b < 4; b += 1) bushMesh.setColorAt(i * 4 + b, bushBase[i].blobs[b].color);
+    }
+  }
+  bushMesh.castShadow = true;
+  bushMesh.receiveShadow = true;
+  scene.add(bushMesh);
+
+  // ---- fallen logs: mossy trunks lying on the forest floor ----
+  const logMesh = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(4.5, 5.5, 70, 7),
+    (logMat = new THREE.MeshStandardMaterial({ color: 0x3d2c1e, roughness: 1, map: grainTex })),
+    36,
+  );
+  {
+    const rnd = mulberry(313);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 36; i += 1) {
+      const wx = 40 + rnd() * (WORLD.width - 80);
+      const wy = 40 + rnd() * (WORLD.height - 80);
+      const p = toThree(wx, wy);
+      dummy.position.set(p.x, p.y + 5, p.z);
+      dummy.rotation.set(0, rnd() * Math.PI, Math.PI / 2);
+      dummy.scale.set(0.8 + rnd() * 0.5, 1, 0.8 + rnd() * 0.5);
+      dummy.updateMatrix();
+      logMesh.setMatrixAt(i, dummy.matrix);
+    }
+  }
+  logMesh.castShadow = true;
+  logMesh.receiveShadow = true;
+  scene.add(logMesh);
 
   const rockMesh = new THREE.InstancedMesh(
-    new THREE.DodecahedronGeometry(14, 0),
-    new THREE.MeshStandardMaterial({ color: 0xa89a86, roughness: 1, flatShading: true, map: grainTex }),
+    new THREE.IcosahedronGeometry(14, 1),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, map: mossyStoneTex }),
     55,
   );
   {
@@ -310,10 +452,10 @@ export function createRenderer(canvas, hud) {
 
   // ---- far ridge: low hills on the horizon ----
   {
-    const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x8a94a8, roughness: 1, flatShading: true });
+    const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x4a5a3a, roughness: 1, flatShading: true });
     const rnd = mulberry(7);
     for (let i = 0; i < 9; i += 1) {
-      const ridge = new THREE.Mesh(new THREE.ConeGeometry(320 + rnd() * 200, 35 + rnd() * 30, 7), ridgeMat);
+      const ridge = new THREE.Mesh(new THREE.ConeGeometry(320 + rnd() * 200, 25 + rnd() * 20, 7), ridgeMat);
       const a = (i / 9) * Math.PI * 2;
       ridge.position.set(Math.cos(a) * 1650, 5, Math.sin(a) * 1650);
       ridge.rotation.y = rnd() * Math.PI;
@@ -321,14 +463,185 @@ export function createRenderer(canvas, hud) {
     }
   }
 
+  // ---- the forest itself: tall trunks + layered canopies, kept clear of the subject ----
+  // 300 trees, deterministic. Every frame the trunks and canopies within
+  // ~200 of the player, a deer, a fire or a carcass are scaled to zero, so
+  // the frame always has an open clearing around the action while the forest
+  // closes in behind it.
+  const FOREST_COUNT = 300;
+  const forestBase = [];
+  const trunkMesh = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(4.5, 7.5, 150, 7),
+    (trunkMat = new THREE.MeshStandardMaterial({ color: 0x3d2c1e, roughness: 1, map: grainTex })),
+    FOREST_COUNT,
+  );
+  const canopyMesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(1, 8, 6),
+    (canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, map: grainTex })),
+    FOREST_COUNT * 3,
+  );
+  {
+    const rnd = mulberry(2024);
+    const canopyCols = [new THREE.Color(0x8a9a72), new THREE.Color(0x9aaa80), new THREE.Color(0x7a8a66)];
+    for (let i = 0; i < FOREST_COUNT; i += 1) {
+      const wx = 40 + rnd() * (WORLD.width - 80);
+      const wy = 40 + rnd() * (WORLD.height - 80);
+      const p = toThree(wx, wy);
+      const trunkSy = 0.8 + rnd() * 0.5;
+      const trunkS = 0.8 + rnd() * 0.4;
+      const top = p.y + 150 * trunkSy;
+      const blobs = [];
+      for (let b = 0; b < 3; b += 1) {
+        blobs.push({
+          dx: (rnd() - 0.5) * 36,
+          dy: top - 18 + b * 16 + rnd() * 8,
+          dz: (rnd() - 0.5) * 36,
+          sx: 26 + rnd() * 10,
+          sy: 13 + rnd() * 6,
+          sz: 24 + rnd() * 10,
+          color: canopyCols[Math.floor(rnd() * 3)],
+        });
+      }
+      forestBase.push({
+        x: p.x, y: p.y, z: p.z, trunkSy, trunkS, blobs,
+        branches: [{ a: rnd() * Math.PI * 2, h: 92 + rnd() * 12 }, { a: rnd() * Math.PI * 2, h: 118 + rnd() * 14 }],
+      });
+      for (let b = 0; b < 3; b += 1) canopyMesh.setColorAt(i * 3 + b, blobs[b].color);
+    }
+    canopyMesh.instanceColor.needsUpdate = true;
+  }
+  trunkMesh.castShadow = true;
+  trunkMesh.receiveShadow = true;
+  canopyMesh.castShadow = true;
+  scene.add(trunkMesh);
+  scene.add(canopyMesh);
+
+  // ---- god rays: faint warm shafts falling through the canopy gaps ----
+  const shaftTex = canvasTexture(64, 256, (g, w, h) => {
+    const v = g.createLinearGradient(0, 0, 0, h);
+    v.addColorStop(0, 'rgba(255,244,200,0)');
+    v.addColorStop(0.45, 'rgba(255,244,200,0.85)');
+    v.addColorStop(1, 'rgba(255,244,200,0)');
+    g.fillStyle = v;
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-in';
+    const hz = g.createLinearGradient(0, 0, w, 0);
+    hz.addColorStop(0, 'rgba(0,0,0,0)');
+    hz.addColorStop(0.5, 'rgba(0,0,0,1)');
+    hz.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = hz;
+    g.fillRect(0, 0, w, h);
+  });
+  const shaftGeo = new THREE.PlaneGeometry(52, 260);
+  shaftGeo.rotateX(-0.42);
+  const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const shafts = [];
+  {
+    const rnd = mulberry(606);
+    for (let i = 0; i < 12; i += 1) {
+      const m = new THREE.Mesh(shaftGeo, shaftMat);
+      const a = rnd() * Math.PI * 2;
+      const r = 70 + rnd() * 110;
+      m.userData.dx = Math.cos(a) * r;
+      m.userData.dz = Math.sin(a) * r;
+      scene.add(m);
+      shafts.push(m);
+    }
+  }
+  function syncShafts(state) {
+    const vis = phaseOf(state.time).name !== 'night';
+    const pp = toThree(state.player.x, state.player.y);
+    const camA = Math.atan2(camera.position.x - pp.x, camera.position.z - pp.z);
+    for (const s of shafts) {
+      s.visible = vis;
+      s.position.set(pp.x + s.userData.dx, pp.y + 120, pp.z + s.userData.dz);
+      s.rotation.y = camA;
+    }
+  }
+
+  const _dummy = new THREE.Object3D();
+  // branches on the trunks: two angled limbs per tree, cleared with the trunk
+  const branchMesh = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(1.6, 3.4, 46, 6),
+    trunkMat,
+    FOREST_COUNT * 2,
+  );
+  function setBranch(i, b, ok) {
+    const t = forestBase[i];
+    const br = t.branches[b];
+    _dummy.position.set(t.x + Math.cos(br.a) * 8, t.y + br.h * t.trunkSy, t.z + Math.sin(br.a) * 8);
+    _dummy.rotation.set(Math.cos(br.a) * 0.9, 0, Math.sin(br.a) * 0.9);
+    _dummy.scale.set(ok ? t.trunkS : 0, ok ? t.trunkSy : 0, ok ? t.trunkS : 0);
+    _dummy.updateMatrix();
+    branchMesh.setMatrixAt(i * 2 + b, _dummy.matrix);
+  }
+  for (let i = 0; i < forestBase.length; i += 1) {
+    for (let b = 0; b < 2; b += 1) setBranch(i, b, true);
+  }
+  branchMesh.castShadow = true;
+  scene.add(branchMesh);
+  function syncForest(state) {
+    const spots = [];
+    const pp = toThree(state.player.x, state.player.y);
+    spots.push([pp.x, pp.z, 200]);
+    for (const d of state.deer) { const q = toThree(d.x, d.y); spots.push([q.x, q.z, 200]); }
+    for (const f of state.fires) { const q = toThree(f.x, f.y); spots.push([q.x, q.z, 220]); }
+    for (const c of state.carcasses) { const q = toThree(c.x, c.y); spots.push([q.x, q.z, 150]); }
+    const clear = (x, z) => {
+      for (const s of spots) {
+        const dx = x - s[0];
+        const dz = z - s[1];
+        if (dx * dx + dz * dz < s[2] * s[2]) return false;
+      }
+      return true;
+    };
+    for (let i = 0; i < forestBase.length; i += 1) {
+      const t = forestBase[i];
+      const ok = clear(t.x, t.z);
+      _dummy.position.set(t.x, t.y + 75 * t.trunkSy, t.z);
+      _dummy.rotation.set(0, 0, 0);
+      _dummy.scale.set(ok ? t.trunkS : 0, ok ? t.trunkSy : 0, ok ? t.trunkS : 0);
+      _dummy.updateMatrix();
+      trunkMesh.setMatrixAt(i, _dummy.matrix);
+      for (let b = 0; b < 3; b += 1) {
+        const bl = t.blobs[b];
+        _dummy.position.set(t.x + bl.dx, bl.dy, t.z + bl.dz);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(ok ? bl.sx : 0, ok ? bl.sy : 0, ok ? bl.sz : 0);
+        _dummy.updateMatrix();
+        canopyMesh.setMatrixAt(i * 3 + b, _dummy.matrix);
+      }
+    }
+    for (let i = 0; i < forestBase.length; i += 1) {
+      const ok = clear(forestBase[i].x, forestBase[i].z);
+      for (let b = 0; b < 2; b += 1) setBranch(i, b, ok);
+    }
+    branchMesh.instanceMatrix.needsUpdate = true;
+    trunkMesh.instanceMatrix.needsUpdate = true;
+    canopyMesh.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < bushBase.length; i += 1) {
+      const b = bushBase[i];
+      const ok = clear(b.x, b.z);
+      for (let k = 0; k < 4; k += 1) {
+        const bl = b.blobs[k];
+        _dummy.position.set(b.x + bl.dx, b.y + bl.dy, b.z + bl.dz);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(ok ? bl.s * 1.2 : 0, ok ? bl.s * 0.55 : 0, ok ? bl.s * 1.2 : 0);
+        _dummy.updateMatrix();
+        bushMesh.setMatrixAt(i * 4 + k, _dummy.matrix);
+      }
+    }
+    bushMesh.instanceMatrix.needsUpdate = true;
+  }
+
   // ---- materials shared by creatures ----
   const M = {
     skin: new THREE.MeshStandardMaterial({ color: 0xd9a986, roughness: 0.85, map: grainTex }),
     shirt: null, // plaid canvas texture below
-    pants: new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 1, map: grainTex }),
+    pants: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: denimTex }),
     boot: new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.9, map: grainTex }),
-    hat: new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.95, map: grainTex }),
-    leather: new THREE.MeshStandardMaterial({ color: 0x7d5c36, roughness: 0.9, map: grainTex }),
+    hat: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: feltTex }),
+    leather: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, map: leatherTex }),
     bowWood: new THREE.MeshStandardMaterial({ color: 0x5d4126, roughness: 0.85, map: grainTex }),
     deerCoat: new THREE.MeshStandardMaterial({ color: 0xa97e4e, roughness: 1, map: grainTex }),
     deerBelly: new THREE.MeshStandardMaterial({ color: 0xd9c39a, roughness: 1, map: grainTex }),
@@ -337,12 +650,12 @@ export function createRenderer(canvas, hud) {
     coyote: new THREE.MeshStandardMaterial({ color: 0x8a7a63, roughness: 1, map: grainTex }),
     coyoteDark: new THREE.MeshStandardMaterial({ color: 0x5e5346, roughness: 1, map: grainTex }),
     eyeRed: new THREE.MeshStandardMaterial({ color: 0xff5a4e, emissive: 0xcc2211, emissiveIntensity: 1.4 }),
-    bark: new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1, map: grainTex }),
-    leaf: new THREE.MeshStandardMaterial({ color: 0x66703f, roughness: 1, flatShading: true, map: grainTex }),
-    leaf2: new THREE.MeshStandardMaterial({ color: 0x7d8148, roughness: 1, flatShading: true, map: grainTex }),
+    bark: new THREE.MeshStandardMaterial({ color: 0x3d2c1e, roughness: 1, map: grainTex }),
+    leaf: new THREE.MeshStandardMaterial({ color: 0x3d5230, roughness: 1, flatShading: true, map: grainTex }),
+    leaf2: new THREE.MeshStandardMaterial({ color: 0x4a5e38, roughness: 1, flatShading: true, map: grainTex }),
     fruit: new THREE.MeshStandardMaterial({ color: 0xc94f6d, roughness: 0.7 }),
-    yucca: new THREE.MeshStandardMaterial({ color: 0x9aa860, roughness: 1 }),
-    stone: new THREE.MeshStandardMaterial({ color: 0x998f7e, roughness: 1, flatShading: true, map: grainTex }),
+    yucca: new THREE.MeshStandardMaterial({ color: 0x4d6b2f, roughness: 1 }),
+    stone: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, map: mossyStoneTex }),
   };
   M.shirt = new THREE.MeshStandardMaterial({
     map: canvasTexture(128, 128, (g, w, h) => {
@@ -354,6 +667,15 @@ export function createRenderer(canvas, hud) {
       g.fillStyle = 'rgba(210, 200, 170, 0.35)';
       for (let x = 8; x < w; x += 32) g.fillRect(x, 0, 2, h);
       for (let y = 8; y < h; y += 32) g.fillRect(0, y, w, 2);
+      // woven thread: fine horizontal + vertical fibres over the plaid
+      for (let y = 0; y < h; y += 2) {
+        g.fillStyle = 'rgba(0,0,0,0.05)';
+        g.fillRect(0, y, w, 1);
+      }
+      for (let x = 0; x < w; x += 2) {
+        g.fillStyle = 'rgba(255,255,255,0.04)';
+        g.fillRect(x, 0, 1, h);
+      }
     }),
     roughness: 1,
   });
@@ -377,6 +699,8 @@ export function createRenderer(canvas, hud) {
     legR.add(bootR);
     // torso: plaid shirt
     const torso = add(new THREE.Mesh(new THREE.BoxGeometry(25, 30, 14), M.shirt), 0, 46, 0);
+    // leather belt at the waist
+    add(new THREE.Mesh(new THREE.BoxGeometry(26, 4, 15), M.leather), 0, 32, 0);
     // rounded shoulders so the torso is not a bare box
     add(new THREE.Mesh(new THREE.SphereGeometry(5.5, 10, 8), M.shirt), -13, 58, 0);
     add(new THREE.Mesh(new THREE.SphereGeometry(5.5, 10, 8), M.shirt), 13, 58, 0);
@@ -392,7 +716,7 @@ export function createRenderer(canvas, hud) {
     const handL = add(new THREE.Mesh(new THREE.SphereGeometry(4.2, 8, 8), M.skin), -17, 34, 0);
     const handR = add(new THREE.Mesh(new THREE.SphereGeometry(4.2, 8, 8), M.skin), 17, 34, 0);
     // head + hat: adult proportions (head ~1/7 of body height, not a big ball)
-    const head = add(new THREE.Mesh(new THREE.SphereGeometry(7.2, 14, 12), M.skin), 0, 66.5, 0);
+    const head = add(new THREE.Mesh(new THREE.SphereGeometry(7.2, 20, 14), M.skin), 0, 66.5, 0);
     // hair cap over the back of the head — the camera sees him from behind
     const hair = add(new THREE.Mesh(new THREE.SphereGeometry(7.5, 12, 10), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 1, map: grainTex })), 0, 67, -1.5);
     hair.scale.set(1, 0.92, 1);
@@ -448,13 +772,14 @@ export function createRenderer(canvas, hud) {
   function buildDeer() {
     const g = new THREE.Group();
     const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); mesh.castShadow = true; g.add(mesh); return mesh; };
-    const body = add(new THREE.Mesh(new THREE.SphereGeometry(16, 14, 12), M.deerCoat), 0, 36, 0);
+    const body = add(new THREE.Mesh(new THREE.SphereGeometry(16, 20, 14), M.deerCoat), 0, 36, 0);
     body.scale.set(0.95, 0.88, 2.0);
-    const belly = add(new THREE.Mesh(new THREE.SphereGeometry(13, 12, 10), M.deerBelly), 0, 30, 0);
+    const belly = add(new THREE.Mesh(new THREE.SphereGeometry(13, 16, 12), M.deerBelly), 0, 30, 0);
     belly.scale.set(0.9, 0.8, 1.7);
-    const neck = add(new THREE.Mesh(new THREE.CylinderGeometry(6.5, 8, 24, 8), M.deerCoat), 0, 52, 24);
+    const neck = add(new THREE.Mesh(new THREE.CylinderGeometry(6.5, 8, 24, 10), M.deerCoat), 0, 52, 24);
     neck.rotation.x = 0.7;
-    const head = add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 17), M.deerCoat), 0, 62, 34);
+    const head = add(new THREE.Mesh(new THREE.SphereGeometry(9, 12, 10), M.deerCoat), 0, 62, 34);
+    head.scale.set(0.62, 0.62, 1.0);
     const snout = add(new THREE.Mesh(new THREE.BoxGeometry(7, 6, 9), M.deerDark), 0, 59, 44);
     add(new THREE.Mesh(new THREE.SphereGeometry(1.4, 6, 6), M.deerDark), -5.2, 64, 37);
     add(new THREE.Mesh(new THREE.SphereGeometry(1.4, 6, 6), M.deerDark), 5.2, 64, 37);
@@ -487,6 +812,9 @@ export function createRenderer(canvas, hud) {
     }
     const tail = add(new THREE.Mesh(new THREE.ConeGeometry(3, 10, 6), M.deerBelly), 0, 40, -30);
     tail.rotation.x = -2.2;
+    // pale rump patch (whitetail flash) on the rear
+    const rump = add(new THREE.Mesh(new THREE.SphereGeometry(6, 10, 8), M.deerBelly), 0, 40, -28);
+    rump.scale.set(0.9, 1.1, 0.5);
     g.userData = { neck, head, legs, body };
     return g;
   }
@@ -545,6 +873,31 @@ export function createRenderer(canvas, hud) {
     g.fillStyle = grad;
     g.fillRect(0, 0, w, h);
   });
+  // flame: a painted teardrop gradient (white-hot core to orange tongue)
+  const flameTex = canvasTexture(128, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const grad = g.createLinearGradient(0, h, 0, 0);
+    grad.addColorStop(0, 'rgba(255, 90, 0, 0.95)');
+    grad.addColorStop(0.35, 'rgba(255, 150, 20, 0.95)');
+    grad.addColorStop(0.65, 'rgba(255, 210, 90, 0.97)');
+    grad.addColorStop(0.9, 'rgba(255, 245, 180, 0.98)');
+    grad.addColorStop(1, 'rgba(255, 255, 230, 0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(w / 2, 4);
+    g.bezierCurveTo(w * 0.92, h * 0.35, w * 0.86, h * 0.72, w / 2, h);
+    g.bezierCurveTo(w * 0.14, h * 0.72, w * 0.08, h * 0.35, w / 2, 4);
+    g.fill();
+  });
+  // ember glow pooling on the ground under the fire
+  const emberTex = canvasTexture(128, 128, (g, w, h) => {
+    const grad = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+    grad.addColorStop(0, 'rgba(255,140,40,0.85)');
+    grad.addColorStop(0.5, 'rgba(255,90,20,0.35)');
+    grad.addColorStop(1, 'rgba(255,60,10,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+  });
   function buildFire() {
     const g = new THREE.Group();
     for (let i = 0; i < 8; i += 1) {
@@ -561,13 +914,30 @@ export function createRenderer(canvas, hud) {
       log.position.y = 4;
       g.add(log);
     }
-    const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(10, 30, 8), new THREE.MeshStandardMaterial({ color: 0xff7a1e, emissive: 0xff6a10, emissiveIntensity: 2.8, transparent: true, opacity: 0.92 }));
-    flameOuter.position.y = 16;
+    // flame: crossed planes with the painted teardrop gradient (no more cones)
+    const flameMat = new THREE.MeshBasicMaterial({ map: flameTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const flameOuter = new THREE.Group();
+    for (const ry of [0, Math.PI / 2]) {
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(22, 34), flameMat);
+      plane.rotation.y = ry;
+      flameOuter.add(plane);
+    }
+    flameOuter.position.y = 17;
     g.add(flameOuter);
-    const flameInner = new THREE.Mesh(new THREE.ConeGeometry(6, 20, 8), new THREE.MeshStandardMaterial({ color: 0xffd76a, emissive: 0xffc83c, emissiveIntensity: 3.2, transparent: true, opacity: 0.95 }));
-    flameInner.position.y = 13;
+    const flameInner = new THREE.Group();
+    for (const ry of [Math.PI / 4, (3 * Math.PI) / 4]) {
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(12, 20), flameMat);
+      plane.rotation.y = ry;
+      flameInner.add(plane);
+    }
+    flameInner.position.y = 12;
     g.add(flameInner);
-    const light = new THREE.PointLight(0xff8c2e, 1500, 480, 1.8);
+    // warm ember glow pooling on the ground under the fire
+    const ember = new THREE.Mesh(new THREE.CircleGeometry(60, 24), new THREE.MeshBasicMaterial({ map: emberTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    ember.rotation.x = -Math.PI / 2;
+    ember.position.y = 1.5;
+    g.add(ember);
+    const light = new THREE.PointLight(0xff8c2e, 2400, 600, 1.8);
     light.position.y = 26;
     g.add(light);
     const puffs = [];
@@ -649,33 +1019,34 @@ export function createRenderer(canvas, hud) {
       branch.castShadow = true;
       g.add(branch);
     } else if (kind === KIND_ROCK) {
-      const r = new THREE.Mesh(new THREE.DodecahedronGeometry(12, 0), M.stone);
+      const r = new THREE.Mesh(new THREE.IcosahedronGeometry(12, 1), M.stone);
       r.position.y = 6;
       r.scale.set(1.3, 0.7, 1.1);
       r.castShadow = true;
       g.add(r);
     } else if (kind === KIND_PRICKLY) {
+      // a forest berry bush: low leafy mound with red berries, not a cactus
       for (let i = 0; i < 5; i += 1) {
-        const pad = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 2.5, 10), new THREE.MeshStandardMaterial({ color: 0x4d7a3a, roughness: 1 }));
-        pad.position.set((i - 2) * 7, 4 + (i % 2) * 5, ((i * 7) % 13) - 6);
-        pad.rotation.x = 0.4;
-        pad.castShadow = true;
-        g.add(pad);
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(8, 8, 6), i % 2 === 0 ? M.leaf : M.leaf2);
+        leaf.position.set((i - 2) * 7, 5 + (i % 2) * 4, ((i * 7) % 13) - 6);
+        leaf.scale.set(1.2, 0.55, 1.1);
+        leaf.castShadow = true;
+        g.add(leaf);
         if (i % 2 === 0) {
           const fr = new THREE.Mesh(new THREE.SphereGeometry(2.6, 8, 6), M.fruit);
-          fr.position.set((i - 2) * 7, 10 + (i % 2) * 5, ((i * 7) % 13) - 6);
+          fr.position.set((i - 2) * 7, 11 + (i % 2) * 4, ((i * 7) % 13) - 6);
           g.add(fr);
         }
       }
     } else {
-      for (let i = 0; i < 7; i += 1) {
-        const blade = new THREE.Mesh(new THREE.ConeGeometry(2.6, 26, 5), M.yucca);
-        const a = (i / 7) * Math.PI * 2;
-        blade.position.set(Math.cos(a) * 6, 12, Math.sin(a) * 6);
-        blade.rotation.z = Math.cos(a) * 0.5;
-        blade.rotation.x = -Math.sin(a) * 0.5;
-        blade.castShadow = true;
-        g.add(blade);
+      // a small fern clump: the same arching fronds as the forest floor
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2;
+        const frond = new THREE.Mesh(frondGeo, fernLeafMat);
+        frond.position.set(Math.cos(a) * 3, 6, Math.sin(a) * 3);
+        frond.rotation.set(-0.55, a, 0);
+        frond.castShadow = true;
+        g.add(frond);
       }
     }
     return g;
@@ -755,10 +1126,10 @@ export function createRenderer(canvas, hud) {
   }
 
   // ---- day/night light + sky ----
-  const cDay = new THREE.Color(0xdfe8f0);
+  const cDay = new THREE.Color(0xc9d4bd);
   const cDusk = new THREE.Color(0xe8b48a);
   const cNight = new THREE.Color(0x0e1626);
-  const skyDay = { top: new THREE.Color(0x4a90d9), hor: new THREE.Color(0xcfe0ea), bot: new THREE.Color(0xb08a5e) };
+  const skyDay = { top: new THREE.Color(0x5a8fc0), hor: new THREE.Color(0xd6e2cc), bot: new THREE.Color(0x6b7a4a) };
   const skyDusk = { top: new THREE.Color(0x4a5a8a), hor: new THREE.Color(0xf2a05e), bot: new THREE.Color(0x7a5a44) };
   const skyNight = { top: new THREE.Color(0x0a1226), hor: new THREE.Color(0x1c2a44), bot: new THREE.Color(0x0a0e18) };
   function updateLight(state) {
@@ -774,8 +1145,8 @@ export function createRenderer(canvas, hud) {
     sun.target.position.set(pp.x, pp.y, pp.z);
     sun.intensity = phase.name === 'night' ? 0 : 2.6 - dark * 1.4;
     sun.color.setHex(phase.name === 'dusk' ? 0xffb36a : 0xffe6bf);
-    hemi.intensity = 0.85 - dark * 0.42;
-    moon.intensity = phase.name === 'night' ? 0.75 : 0;
+    hemi.intensity = 0.85 - dark * 0.30;
+    moon.intensity = phase.name === 'night' ? 1.0 : 0;
     moon.position.set(pp.x - 200, pp.y + 400, pp.z - 150);
     moon.target.position.set(pp.x, pp.y, pp.z);
     // fog + sky blend
@@ -940,7 +1311,7 @@ export function createRenderer(canvas, hud) {
       const flick = 1 + Math.sin(elapsed * 9 + f.flicker) * 0.14 + Math.sin(elapsed * 23 + f.flicker * 2) * 0.07;
       u.flameOuter.scale.set(flick, flick * (1 + Math.sin(elapsed * 13 + f.flicker) * 0.12), flick);
       u.flameInner.scale.set(flick, flick, flick);
-      u.light.intensity = 1500 * flick;
+      u.light.intensity = 2400 * flick;
       for (const sm of u.puffs) {
         sm.userData.t += 0.0035;
         if (sm.userData.t > 1) sm.userData.t = 0;
@@ -1107,7 +1478,7 @@ export function createRenderer(canvas, hud) {
   camPos.set(0, 200, 400);
   camLook.set(0, 0, 0);
 
-  /** Paint one frame: the prairie through the camera, then the HUD. */
+  /** Paint one frame: the forest through the camera, then the HUD. */
   function draw(state, screen, best, dt) {
     const delta = dt || 0;
     elapsed += delta;
@@ -1120,6 +1491,8 @@ export function createRenderer(canvas, hud) {
     updateCamera(state, screen);
     poseHunter(state, delta);
     syncResources(state);
+    syncForest(state);
+    syncShafts(state);
     syncDeer(state, delta);
     syncCoyotes(state, delta);
     syncFires(state);
@@ -1129,10 +1502,10 @@ export function createRenderer(canvas, hud) {
     updateHud(state, screen);
     if (screen === SCREEN_TITLE) {
       showPanel('WILD WEST HUNT', [
-        'A survival hunt on the open prairie. Track deer through tall grass,',
+        'A survival hunt in the deep forest. Track deer through the pines,',
         'draw your bow and take the shot — then cook the venison at your fire.',
         'Gather wood, stone, fruit and fiber by day. Craft a bow, arrows,',
-        'a torch and a lean-to. At night the desert turns cold and the',
+        'a torch and a lean-to. At night the forest turns cold and the',
         'coyotes come for you — and only firelight holds them back.',
         'Survive 5 nights. Then keep going, if you can.',
         '',
@@ -1143,7 +1516,7 @@ export function createRenderer(canvas, hud) {
       if (screen === SCREEN_PAUSED) {
         showPanel('Paused', ['The coyotes will wait. The cold will not.'], 'Press P to resume', PALETTE.muted);
       } else if (screen === SCREEN_OVER) {
-        showPanel('The prairie takes you', [
+        showPanel('The forest takes you', [
           `You survived ${state.stats.nights} night${state.stats.nights === 1 ? '' : 's'} · gathered ${state.stats.gathered} · crafted ${state.stats.crafted} · deer taken ${state.stats.deerDown} · coyotes driven off ${state.stats.coyotesDown}`,
           `Score ${state.score} · Best ${best.score}`,
         ], 'Press Space to try again', PALETTE.danger);
@@ -1177,5 +1550,75 @@ export function createRenderer(canvas, hud) {
     return Math.atan2(wy - p.y, wx - p.x);
   }
 
-  return { draw, aimAngle };
+  // ---- photographic textures: generated photo maps over the procedural base ----
+  // Each photo swaps in when it arrives; a failed photo keeps its fallback,
+  // and `ready` settles once every load has finished or failed (5 s cap).
+  const photoLoads = [];
+  function loadPhoto(url, apply) {
+    photoLoads.push(new Promise((resolve) => {
+      new THREE.TextureLoader().load(url, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.MirroredRepeatWrapping;
+        tex.wrapT = THREE.MirroredRepeatWrapping;
+        tex.anisotropy = 4;
+        try { apply(tex); } catch { /* keep the procedural fallback */ }
+        resolve();
+      }, undefined, () => resolve());
+    }));
+  }
+  loadPhoto('textures/floor.jpg', (tex) => {
+    tex.repeat.set(9, 5.4);
+    groundMat.map = tex;
+    groundMat.bumpMap = tex;
+    groundMat.bumpScale = 0.5;
+    groundMat.color.setHex(0xffffff);
+    groundMat.needsUpdate = true;
+    const mossPhoto = tex.clone();
+    mossPhoto.repeat.set(1, 1);
+    mossPhoto.needsUpdate = true;
+    mossMat.map = mossPhoto;
+    mossMat.color.setHex(0xffffff);
+    mossMat.needsUpdate = true;
+  });
+  loadPhoto('textures/bark.jpg', (tex) => {
+    tex.repeat.set(2, 5);
+    for (const mat of [M.bark, trunkMat, logMat]) {
+      mat.map = tex;
+      mat.bumpMap = tex;
+      mat.bumpScale = 0.4;
+      mat.color.setHex(0xffffff);
+      mat.needsUpdate = true;
+    }
+  });
+  loadPhoto('textures/foliage.jpg', (tex) => {
+    tex.repeat.set(2, 1);
+    for (const mat of [canopyMat, bushMat, M.leaf, M.leaf2, fernMat, fernLeafMat]) {
+      mat.map = tex;
+      mat.bumpMap = tex;
+      mat.bumpScale = 0.25;
+      mat.color.setHex(0xffffff);
+      mat.needsUpdate = true;
+    }
+  });
+  loadPhoto('textures/fur.jpg', (tex) => {
+    tex.repeat.set(1, 1);
+    M.deerCoat.map = tex;
+    M.deerCoat.bumpMap = tex;
+    M.deerCoat.bumpScale = 0.25;
+    M.deerCoat.color.setHex(0xffffff);
+    M.deerCoat.needsUpdate = true;
+    const bellyFur = tex.clone();
+    bellyFur.repeat.set(1, 1);
+    bellyFur.needsUpdate = true;
+    M.deerBelly.map = bellyFur;
+    M.deerBelly.bumpMap = bellyFur;
+    M.deerBelly.bumpScale = 0.25;
+    M.deerBelly.needsUpdate = true;
+  });
+  const ready = Promise.race([
+    Promise.all(photoLoads),
+    new Promise((resolve) => setTimeout(resolve, 5000)),
+  ]);
+
+  return { draw, aimAngle, ready };
 }

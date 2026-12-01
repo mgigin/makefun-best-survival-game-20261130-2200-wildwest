@@ -194,7 +194,7 @@ function nearestDeer(state) {
 /**
  * Set `world` to the named scene and return the screen to draw over it and the
  * best result to show. Names: aim (the cover — over-the-shoulder, bow drawn
- * on a buck), stalk (sneaking through tall grass), camp (carcass + campfire
+ * on a buck), stalk (sneaking between the pines), camp (carcass + campfire
  * at night), end (victory dawn after the fifth night).
  */
 export function stageShot(name, world) {
@@ -206,8 +206,8 @@ export function stageShot(name, world) {
   if (name === 'aim') {
     // Play until the hunter owns a bow and arrows (the autopilot hunts too,
     // but the cover wants the moment just before the loose). Cap the play so
-    // the scene stays in daylight — the cover is a sunny prairie, like the
-    // video.
+    // the scene stays in daylight — the cover is a sun-dappled forest
+    // clearing, like the video.
     playFor(world, 85);
     const p = world.state.player;
     if (!p.hasBow) {
@@ -281,8 +281,8 @@ export function stageShot(name, world) {
     deer.mode = 'graze';
     deer.headDown = 1;
     deer.timer = 5;
-    // Keep the pair in the flat central prairie: the south half rises into
-    // foggy hills, and the frame wants open grass, not a hill crest.
+    // Keep the pair in a flat central clearing: the south half rises into
+    // foggy hills, and the frame wants a clearing, not a hill crest.
     const inBox = deer.x > 400 && deer.x < 2000 && deer.y > 300 && deer.y < 750;
     if (!inBox) {
       const cx = 1200 - p.x;
@@ -353,12 +353,13 @@ export function stageShot(name, world) {
     if (f2) {
       p.x = f2.x - 130;
       p.y = f2.y + 85;
+      const base = Math.atan2(f2.y - p.y, f2.x - p.x);
       if (c2) {
-        // Beyond the fire from the hunter, broadside to the camera:
-        // hunter — fire — carcass in a line, all inside the firelight.
-        const base = Math.atan2(f2.y - p.y, f2.x - p.x);
-        c2.x = f2.x + Math.cos(base) * 65;
-        c2.y = f2.y + Math.sin(base) * 65;
+        // Beside the fire, not beyond it: on the camera axis the kill would
+        // hide behind the hunter's back and the fire.
+        const side = base - Math.PI / 2;
+        c2.x = f2.x + Math.cos(side) * 50;
+        c2.y = f2.y + Math.sin(side) * 50;
         // Head toward the camera: the lying deer's head sticks out on the
         // -x side of its group, so -PI/2 puts the antlers on the camera side.
         c2.angle = base - Math.PI / 2;

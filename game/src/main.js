@@ -94,7 +94,7 @@ function runGame() {
       saveBest(best);
     }
     audio.over();
-    announce(`The prairie takes you. You survived ${nights} nights. Score ${world.state.score}.`);
+    announce(`The forest takes you. You survived ${nights} nights. Score ${world.state.score}.`);
   }
 
   function winGame() {
@@ -223,5 +223,5 @@ function runGame() {
   requestAnimationFrame(frame);
 }
 
-if (shot) runShot(shot);
-else runGame();
+if (shot) renderer.ready.then(() => runShot(shot));
+else renderer.ready.then(runGame);
